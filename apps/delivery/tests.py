@@ -889,7 +889,8 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
 
         connected, accepted_subprotocol = async_to_sync(_run_subprotocol)()
         self.assertTrue(connected)
-        self.assertEqual(accepted_subprotocol, cust_token)
+        self.assertEqual(accepted_subprotocol, 'bearer')
+        self.assertNotEqual(accepted_subprotocol, cust_token)
 
 
 class DeliveryConcurrencyTestCase(APITransactionTestCase):
@@ -1070,3 +1071,72 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
         self.assertEqual(order.status, Order.Status.CANCELLED)
         self.assertEqual(order.payment_status, Order.PaymentStatus.REFUNDED)
         self.assertEqual(order.payment.status, Payment.Status.REFUNDED)
+
+    def test_concurrent_payment_and_restaurant_delete_are_mutually_exclusive(self):
+        cust_token = self._token('conccustomer@example.com')
+        owner_token = self._token('concowner@example.com')
+
+        cust_client = APIClient()
+        cust_client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        create_res = cust_client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        order_id = create_res.data['id']
+        pay_url = create_res.data['payment_url']
+        rest_delete_url = reverse(
+            'restaurants:restaurant-detail', kwargs={'pk': self.restaurant.id}
+        )
+
+        barrier = threading.Barrier(2)
+
+        def _pay():
+            connections.close_all()
+            try:
+                c = APIClient()
+                c.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+                barrier.wait(timeout=5)
+                return c.post(
+                    pay_url,
+                    {'card_number': '8600 1234 5678 9012'},
+                    format='json',
+                ).status_code
+            finally:
+                connections.close_all()
+
+        def _delete_rest():
+            connections.close_all()
+            try:
+                c = APIClient()
+                c.credentials(HTTP_AUTHORIZATION=f'Bearer {owner_token}')
+                barrier.wait(timeout=5)
+                return c.delete(rest_delete_url).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_pay = pool.submit(_pay)
+            f_del = pool.submit(_delete_rest)
+            pay_status = f_pay.result(timeout=10)
+            del_status = f_del.result(timeout=10)
+
+        self.assertIn((pay_status, del_status), ((200, 400), (400, 204)))
+        order = Order.objects.get(pk=order_id)
+        self.restaurant.refresh_from_db()
+        if pay_status == 200:
+            self.assertEqual(del_status, 400)
+            self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+            self.assertFalse(self.restaurant.is_deleted)
+        else:
+            self.assertEqual(del_status, 204)
+            self.assertEqual(order.payment_status, Order.PaymentStatus.UNPAID)
+            self.assertTrue(self.restaurant.is_deleted)

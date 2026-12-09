@@ -31,11 +31,17 @@ class JWTAuthMiddleware(BaseMiddleware):
 
         used_subprotocol = None
         if not token:
-            for proto in scope.get('subprotocols', []):
-                if proto and proto.lower() != 'bearer':
-                    token = proto.strip()
-                    used_subprotocol = proto
-                    break
+            subprotocols = scope.get('subprotocols', [])
+            bearer_proto = next(
+                (proto for proto in subprotocols if proto and proto.lower() == 'bearer'),
+                None,
+            )
+            if bearer_proto is not None:
+                for proto in subprotocols:
+                    if proto and proto.lower() != 'bearer':
+                        token = proto.strip()
+                        used_subprotocol = bearer_proto
+                        break
 
         if not token:
             query_params = parse_qs(scope.get('query_string', b'').decode())

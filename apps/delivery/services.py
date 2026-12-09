@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.couriers.services import assign_nearest_courier, haversine_km
+from apps.restaurants.models import Restaurant
 from .models import Order, Payment
 from .realtime import notify_order_update, notify_restaurant_order
 
@@ -62,15 +63,12 @@ def validate_card_payload(raw_card_number, raw_cvv=None):
 @transaction.atomic
 def complete_demo_payment(payment, card_number, cvv=None):
     """Always succeed in demo mode, send paid order to restaurant, and reserve nearest courier."""
-    order = (
-        Order.objects.select_for_update(of=('self',))
-        .select_related('restaurant')
-        .get(pk=payment.order_id)
+    order = Order.objects.select_for_update().get(pk=payment.order_id)
+    locked_restaurant = Restaurant.objects.select_for_update().get(
+        pk=order.restaurant_id
     )
-    locked_payment = (
-        Payment.objects.select_for_update()
-        .get(pk=payment.pk)
-    )
+    order.restaurant = locked_restaurant
+    locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
 
     if locked_payment.status == Payment.Status.PAID:
         raise serializers.ValidationError(
@@ -80,7 +78,7 @@ def complete_demo_payment(payment, card_number, cvv=None):
         raise serializers.ValidationError(
             {'detail': "Bekor qilingan buyurtma uchun to'lov qilib bo'lmaydi."}
         )
-    if order.restaurant.is_deleted:
+    if locked_restaurant.is_deleted:
         raise serializers.ValidationError(
             {'detail': "O'chirilgan restoran buyurtmasi uchun to'lov qilib bo'lmaydi."}
         )

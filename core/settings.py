@@ -166,6 +166,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = '/static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = Path(os.environ.get('STATIC_ROOT', BASE_DIR / 'staticfiles'))
 STORAGES = {
     'default': {
@@ -373,15 +374,13 @@ JAZZMIN_SETTINGS = {
     'site_title': 'Issiqina Admin',
     'site_header': 'Issiqina',
     'site_brand': 'Issiqina',
+    'site_logo': 'img/issiqina_logo.jpg',
+    'login_logo': 'img/issiqina_logo.jpg',
+    'site_icon': 'img/issiqina_logo.jpg',
+    'site_logo_classes': 'rounded-circle',
     'welcome_sign': 'Issiqina boshqaruv paneliga xush kelibsiz',
     'copyright': 'Issiqina',
-    'search_model': [
-        'accunts.User',
-        'restaurants.Restaurant',
-        'prodacts.Product',
-        'delivery.Order',
-        'couriers.Courier',
-    ],
+    'search_model': ['delivery.Order'],
     'topmenu_links': [
         {'name': 'Bosh sahifa', 'url': 'admin:index', 'permissions': ['auth.view_user']},
         {'model': 'delivery.Order'},
