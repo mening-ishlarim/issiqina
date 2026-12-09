@@ -28,6 +28,9 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       REDIS_URL: redis://redis:6379/0
+      SERVE_MEDIA: ${SERVE_MEDIA:-True}
+    volumes:
+      - media_data:/app/media
     ports:
       - "8000:8000"
     depends_on:
@@ -55,3 +58,4 @@ services:
 
 volumes:
   postgres_data:
+  media_data:

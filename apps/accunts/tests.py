@@ -597,3 +597,104 @@ class OTPConcurrencyTestCase(APITransactionTestCase):
             statuses = sorted(pool.map(lambda _: _submit_new_password(), range(2)))
 
         self.assertEqual(statuses, [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])
+
+
+class ThrottlingSecurityTestCase(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email='throttle@example.com',
+            first_name='Throttle',
+            last_name='Tester',
+            password='StrongPassword123!',
+        )
+        self.token_url = reverse('accunts:token-obtain-pair')
+        self.token_refresh_url = reverse('accunts:token-refresh')
+        self.register_verify_url = reverse('accunts:register-verify')
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_tests_are_independent_of_throttle_cache_by_default(self):
+        # Default test runner uses DummyCache, so repeated requests never trigger 429
+        for _ in range(12):
+            res = self.client.post(
+                self.token_url,
+                {'email': 'throttle@example.com', 'password': 'WrongPassword!'},
+                format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_login_token_and_verify_endpoints_strictly_throttled_with_num_proxies(self):
+        from django.conf import settings as django_settings
+        from django.test import override_settings
+
+        self.assertEqual(django_settings.REST_FRAMEWORK['NUM_PROXIES'], 1)
+
+        token_pair = self.client.post(
+            self.token_url,
+            {'email': 'throttle@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data
+
+        with override_settings(
+            CACHES={
+                'default': {
+                    'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                    'LOCATION': 'throttle-security-tests',
+                }
+            }
+        ):
+            cache.clear()
+
+            # auth_login (5/min) — spoofed leftmost X-Forwarded-For IP cannot bypass NUM_PROXIES=1
+            for i in range(5):
+                res = self.client.post(
+                    self.token_url,
+                    {'email': 'throttle@example.com', 'password': 'WrongPassword!'},
+                    format='json',
+                    HTTP_X_FORWARDED_FOR=f'198.51.100.{i + 1}, 10.0.0.50',
+                )
+                self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+            throttled_login = self.client.post(
+                self.token_url,
+                {'email': 'throttle@example.com', 'password': 'WrongPassword!'},
+                format='json',
+                HTTP_X_FORWARDED_FOR='198.51.100.99, 10.0.0.50',
+            )
+            self.assertEqual(throttled_login.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # auth_verify (5/min)
+            for _ in range(5):
+                res = self.client.post(
+                    self.register_verify_url,
+                    {'email': 'throttle@example.com', 'code': '000000'},
+                    format='json',
+                    REMOTE_ADDR='10.0.0.51',
+                )
+                self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            throttled_verify = self.client.post(
+                self.register_verify_url,
+                {'email': 'throttle@example.com', 'code': '000000'},
+                format='json',
+                REMOTE_ADDR='10.0.0.51',
+            )
+            self.assertEqual(throttled_verify.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # auth_token (10/min) on token/refresh/
+            for _ in range(10):
+                res = self.client.post(
+                    self.token_refresh_url,
+                    {'refresh': 'invalid-refresh-token'},
+                    format='json',
+                    REMOTE_ADDR='10.0.0.52',
+                )
+                self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+            throttled_token = self.client.post(
+                self.token_refresh_url,
+                {'refresh': token_pair['refresh']},
+                format='json',
+                REMOTE_ADDR='10.0.0.52',
+            )
+            self.assertEqual(throttled_token.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

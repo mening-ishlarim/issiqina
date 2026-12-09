@@ -213,6 +213,8 @@ def assign_waiting_order_to_courier(courier):
 @transaction.atomic
 def release_order_assignment(order):
     """Cancel any reserved assignment when an order is cancelled and free the courier."""
+    from apps.delivery.realtime import disconnect_order_courier
+
     active = (
         DeliveryAssignment.objects.select_for_update(of=('self', 'courier'))
         .select_related('courier')
@@ -225,4 +227,8 @@ def release_order_assignment(order):
     active.save(update_fields=['stage'])
     active.courier.is_busy = False
     active.courier.save(update_fields=['is_busy'])
+
+    order_id = active.order_id
+    courier_id = active.courier_id
+    transaction.on_commit(lambda: disconnect_order_courier(order_id, courier_id))
     return active

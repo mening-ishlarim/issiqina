@@ -165,8 +165,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_URL = '/static/'
+STATIC_ROOT = Path(os.environ.get('STATIC_ROOT', BASE_DIR / 'staticfiles'))
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
@@ -176,8 +176,11 @@ STORAGES = {
     },
 }
 
-MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
+SERVE_MEDIA = os.environ.get('SERVE_MEDIA', 'False').strip().lower() in ('true', '1', 'yes')
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
 
 # Email
@@ -241,14 +244,18 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
         'rest_framework.throttling.ScopedRateThrottle',
     ),
+    'NUM_PROXIES': int(os.environ.get('DRF_NUM_PROXIES', 1)),
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '60/min',
-        'user': '120/min',
-        'auth_email': '20/min',
-        'auth_login': '10/min',
-        'auth_verify': '15/min',
+        'anon': os.environ.get('THROTTLE_ANON', '60/min'),
+        'user': os.environ.get('THROTTLE_USER', '120/min'),
+        'auth_email': os.environ.get('THROTTLE_AUTH_EMAIL', '5/min'),
+        'auth_login': os.environ.get('THROTTLE_AUTH_LOGIN', '5/min'),
+        'auth_token': os.environ.get('THROTTLE_AUTH_TOKEN', '10/min'),
+        'auth_verify': os.environ.get('THROTTLE_AUTH_VERIFY', '5/min'),
     },
 }
+
+TEST_RUNNER = 'core.test_runner.IssiqinaTestRunner'
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Issiqina API',
@@ -279,6 +286,12 @@ CORS_ALLOW_CREDENTIALS = True
 # Redis / Celery / Channels
 REDIS_URL = os.environ.get('REDIS_URL', '').strip()
 if REDIS_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+        }
+    }
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
@@ -289,6 +302,12 @@ if REDIS_URL:
     CELERY_RESULT_BACKEND = REDIS_URL
     CELERY_TASK_ALWAYS_EAGER = 'test' in sys.argv
 else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'issiqina-default',
+        }
+    }
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels.layers.InMemoryChannelLayer',
@@ -334,6 +353,10 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', 31536000))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = (
+        os.environ.get('SECURE_HSTS_PRELOAD', 'True').strip().lower()
+        in ('true', '1', 'yes')
+    )
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 

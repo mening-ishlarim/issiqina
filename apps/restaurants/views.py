@@ -30,7 +30,7 @@ class RestaurantViewSet(viewsets.ModelViewSet):
 
     queryset = (
         Restaurant.objects.filter(is_deleted=False)
-        .select_related('category', 'owner')
+        .select_related('category')
         .order_by('-created_at', 'id')
     )
     serializer_class = RestaurantSerializer

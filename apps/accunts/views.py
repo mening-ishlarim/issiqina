@@ -7,7 +7,12 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import (
+    TokenBlacklistView,
+    TokenObtainPairView,
+    TokenRefreshView,
+    TokenVerifyView,
+)
 
 from .models import EmailVerificationCode
 from .serializers import (
@@ -46,6 +51,24 @@ class ThrottledTokenObtainPairView(TokenObtainPairView):
     """JWT token obtain endpoint with login brute-force throttling."""
 
     throttle_scope = 'auth_login'
+
+
+class ThrottledTokenRefreshView(TokenRefreshView):
+    """JWT token refresh endpoint with token-endpoint throttling."""
+
+    throttle_scope = 'auth_token'
+
+
+class ThrottledTokenVerifyView(TokenVerifyView):
+    """JWT token verify endpoint with token-endpoint throttling."""
+
+    throttle_scope = 'auth_token'
+
+
+class ThrottledTokenBlacklistView(TokenBlacklistView):
+    """JWT token blacklist endpoint with token-endpoint throttling."""
+
+    throttle_scope = 'auth_token'
 
 
 class RegisterView(APIView):

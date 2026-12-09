@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.delivery.models import Order
-from apps.delivery.realtime import notify_order_update
+from apps.delivery.realtime import disconnect_order_courier, notify_order_update
 from .models import Courier, DeliveryAssignment
 from .serializers import (
     CourierLocationSerializer,
@@ -24,7 +24,7 @@ from .services import (
 
 
 def _get_courier_or_404(user):
-    courier = Courier.objects.filter(user=user).first()
+    courier = Courier.objects.select_related('user').filter(user=user).first()
     if not courier:
         raise NotFound("Siz kuryer sifatida ro'yxatdan o'tmagansiz.")
     return courier
@@ -38,7 +38,10 @@ class IsApprovedCourier(permissions.BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
-        courier = _get_courier_or_404(request.user)
+        courier = getattr(request, '_courier_profile', None)
+        if courier is None:
+            courier = _get_courier_or_404(request.user)
+            request._courier_profile = courier
         return courier.is_approved
 
 
@@ -79,6 +82,7 @@ class CourierLocationUpdateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = CourierLocationSerializer
 
+    @transaction.atomic
     def post(self, request):
         courier = _get_courier_or_404(request.user)
         serializer = self.serializer_class(data=request.data)
@@ -93,15 +97,21 @@ class CourierLocationUpdateView(APIView):
             .first()
         )
         if active:
-            notify_order_update(
-                active.order_id,
-                'courier_location_updated',
-                {
-                    'order_id': active.order_id,
-                    'courier_id': courier.id,
-                    'latitude': str(courier.latitude),
-                    'longitude': str(courier.longitude),
-                },
+            order_id = active.order_id
+            courier_id = courier.id
+            lat_str = str(courier.latitude)
+            lon_str = str(courier.longitude)
+            transaction.on_commit(
+                lambda: notify_order_update(
+                    order_id,
+                    'courier_location_updated',
+                    {
+                        'order_id': order_id,
+                        'courier_id': courier_id,
+                        'latitude': lat_str,
+                        'longitude': lon_str,
+                    },
+                )
             )
         elif courier.is_approved and courier.is_available and not courier.is_busy:
             assign_waiting_order_to_courier(courier)
@@ -120,10 +130,7 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if not user.is_authenticated:
             return DeliveryAssignment.objects.none()
-        courier = Courier.objects.filter(user=user).first()
-        if not courier:
-            return DeliveryAssignment.objects.none()
-        return DeliveryAssignment.objects.filter(courier=courier).select_related(
+        return DeliveryAssignment.objects.filter(courier__user=user).select_related(
             'order',
             'order__restaurant',
             'order__user',
@@ -262,6 +269,12 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
 
         assignment.courier.is_busy = False
         assignment.courier.save(update_fields=['is_busy'])
+
+        rejected_order_id = assignment.order_id
+        rejected_courier_id = assignment.courier_id
+        transaction.on_commit(
+            lambda: disconnect_order_courier(rejected_order_id, rejected_courier_id)
+        )
 
         excluded_ids = list(
             DeliveryAssignment.objects.filter(

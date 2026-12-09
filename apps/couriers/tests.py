@@ -503,3 +503,49 @@ class CouriersConcurrencyTestCase(APITransactionTestCase):
             ).count(),
             1,
         )
+
+    def test_location_update_sends_websocket_only_on_commit(self):
+        from unittest.mock import patch
+        from django.db import transaction
+
+        order = Order.objects.create(
+            user=self.customer,
+            restaurant=self.restaurant,
+            address='Toshkent',
+            latitude=Decimal('41.311100'),
+            longitude=Decimal('69.279700'),
+            phone_number='+998909998877',
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        DeliveryAssignment.objects.create(
+            order=order,
+            courier=self.courier_1,
+            stage=DeliveryAssignment.Stage.RESERVED,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {self._token('cc1@example.com')}")
+        location_url = reverse('couriers:location')
+
+        with patch('apps.couriers.views.notify_order_update') as mock_notify:
+            try:
+                with transaction.atomic():
+                    res = client.post(
+                        location_url,
+                        {'latitude': '41.290000', 'longitude': '69.210000'},
+                        format='json',
+                    )
+                    self.assertEqual(res.status_code, 200)
+                    mock_notify.assert_not_called()
+                    raise RuntimeError('force rollback')
+            except RuntimeError:
+                pass
+            mock_notify.assert_not_called()
+
+            res_ok = client.post(
+                location_url,
+                {'latitude': '41.295000', 'longitude': '69.215000'},
+                format='json',
+            )
+            self.assertEqual(res_ok.status_code, 200)
+            mock_notify.assert_called_once()

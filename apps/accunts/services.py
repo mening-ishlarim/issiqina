@@ -172,5 +172,7 @@ def consume_verified_record(*, email, purpose, token, user=None):
 def blacklist_all_user_tokens(user):
     """Blacklist all outstanding JWT refresh tokens belonging to the user."""
     tokens = OutstandingToken.objects.filter(user=user)
-    for token in tokens:
-        BlacklistedToken.objects.get_or_create(token=token)
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in tokens],
+        ignore_conflicts=True,
+    )

@@ -38,7 +38,6 @@ class RestaurantSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSeria
     """Serializer for restaurants with uz/ru/en translations, owner, coordinates, and hours."""
 
     required_translated_fields = ('name', 'address')
-    owner_email = serializers.EmailField(source='owner.email', read_only=True, default=None)
     category_name = serializers.CharField(
         source='category.name',
         read_only=True,
@@ -51,7 +50,6 @@ class RestaurantSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSeria
         fields = (
             'id',
             'owner',
-            'owner_email',
             'name',
             'name_uz',
             'name_ru',
@@ -77,7 +75,7 @@ class RestaurantSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSeria
             'created_at',
             'updated_at',
         )
-        read_only_fields = ('id', 'owner', 'owner_email', 'is_currently_open', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'owner', 'is_currently_open', 'created_at', 'updated_at')
         extra_kwargs = {
             'name': {'required': False},
             'address': {'required': False},

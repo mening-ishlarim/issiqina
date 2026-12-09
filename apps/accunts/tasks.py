@@ -16,4 +16,4 @@ def send_verification_email_task(self, subject, body, recipient_email):
     except Exception as exc:
         if settings.CELERY_TASK_ALWAYS_EAGER:
             raise
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc

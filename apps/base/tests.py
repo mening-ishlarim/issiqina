@@ -120,3 +120,17 @@ class MultilingualAPITestCase(APITestCase):
         res_en = self.client.get('/en/api/delivery/orders/')
         self.assertEqual(res_en.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(res_en.data['register_url'], '/en/api/accounts/register/')
+
+    def test_production_static_media_and_test_cache_settings(self):
+        from django.conf import settings as django_settings
+
+        self.assertTrue(django_settings.STATIC_URL.startswith('/'))
+        self.assertTrue(django_settings.MEDIA_URL.startswith('/'))
+        self.assertIn(
+            'whitenoise.middleware.WhiteNoiseMiddleware',
+            django_settings.MIDDLEWARE,
+        )
+        self.assertEqual(
+            django_settings.CACHES['default']['BACKEND'],
+            'django.core.cache.backends.dummy.DummyCache',
+        )

@@ -571,6 +571,208 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
         self.assertEqual(order_msg['data']['status'], Order.Status.CANCELLED)
         self.assertEqual(order_msg['data']['payment_status'], Order.PaymentStatus.REFUNDED)
 
+    def test_rejected_and_cancelled_couriers_lose_open_and_reconnect_websocket(self):
+        courier_user = User.objects.create_user(
+            email='rejws@example.com',
+            first_name='Rej',
+            last_name='Courier',
+            password='StrongPassword123!',
+        )
+        Courier.objects.create(
+            user=courier_user,
+            phone_number='+998906667788',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
+        )
+        cust_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'wscustomer@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+        courier_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'rejws@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        order_res = self.client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        pay_res = self.client.post(
+            order_res.data['payment_url'],
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        order_id = pay_res.data['order']['id']
+        assignment_id = pay_res.data['order']['assigned_courier']['assignment_id']
+
+        reject_url = reverse('couriers:delivery-reject', kwargs={'pk': assignment_id})
+        courier_client = APIClient()
+        courier_client.credentials(HTTP_AUTHORIZATION=f'Bearer {courier_token}')
+
+        async def _run_reject_ws():
+            courier_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/?token={courier_token}',
+            )
+            connected, _ = await courier_ws.connect()
+            self.assertTrue(connected)
+
+            rej_res = await sync_to_async(courier_client.post)(reject_url)
+            self.assertEqual(rej_res.status_code, status.HTTP_200_OK)
+
+            close_frame = await courier_ws.receive_output(timeout=2)
+            self.assertEqual(close_frame['type'], 'websocket.close')
+            self.assertEqual(close_frame['code'], 4003)
+
+            reconnect_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/?token={courier_token}',
+            )
+            reconnected, close_code = await reconnect_ws.connect()
+            self.assertFalse(reconnected)
+            self.assertEqual(close_code, 4003)
+
+        async_to_sync(_run_reject_ws)()
+
+        # Now place a second order, test cancel revoking open courier WS
+        order2_res = self.client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent 2',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        pay2_res = self.client.post(
+            order2_res.data['payment_url'],
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        order2_id = pay2_res.data['order']['id']
+        cancel2_url = reverse('delivery:order-cancel', kwargs={'pk': order2_id})
+
+        async def _run_cancel_courier_ws():
+            courier_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order2_id}/?token={courier_token}',
+            )
+            connected, _ = await courier_ws.connect()
+            self.assertTrue(connected)
+
+            cancel_res = await sync_to_async(self.client.post)(cancel2_url)
+            self.assertEqual(cancel_res.status_code, status.HTTP_200_OK)
+
+            close_frame = await courier_ws.receive_output(timeout=2)
+            self.assertEqual(close_frame['type'], 'websocket.close')
+            self.assertEqual(close_frame['code'], 4003)
+
+            reconnect_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order2_id}/?token={courier_token}',
+            )
+            reconnected, close_code = await reconnect_ws.connect()
+            self.assertFalse(reconnected)
+            self.assertEqual(close_code, 4003)
+
+        async_to_sync(_run_cancel_courier_ws)()
+
+    def test_disapproved_courier_loses_open_websocket(self):
+        from django.contrib.admin.sites import AdminSite
+        from apps.couriers.admin import CourierAdmin, disapprove_couriers
+
+        courier_user = User.objects.create_user(
+            email='disappws@example.com',
+            first_name='Disapp',
+            last_name='Courier',
+            password='StrongPassword123!',
+        )
+        courier = Courier.objects.create(
+            user=courier_user,
+            phone_number='+998903334455',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
+        )
+        cust_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'wscustomer@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+        courier_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'disappws@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        order_res = self.client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        pay_res = self.client.post(
+            order_res.data['payment_url'],
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        order_id = pay_res.data['order']['id']
+
+        model_admin = CourierAdmin(Courier, AdminSite())
+
+        async def _run_disapprove_ws():
+            courier_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/?token={courier_token}',
+            )
+            connected, _ = await courier_ws.connect()
+            self.assertTrue(connected)
+
+            await sync_to_async(disapprove_couriers)(
+                model_admin,
+                None,
+                Courier.objects.filter(pk=courier.pk),
+            )
+            close_frame = await courier_ws.receive_output(timeout=2)
+            self.assertEqual(close_frame['type'], 'websocket.close')
+            self.assertEqual(close_frame['code'], 4003)
+
+            reconnect_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/?token={courier_token}',
+            )
+            reconnected, close_code = await reconnect_ws.connect()
+            self.assertFalse(reconnected)
+            self.assertEqual(close_code, 4003)
+
+        async_to_sync(_run_disapprove_ws)()
+
 
 class DeliveryConcurrencyTestCase(APITransactionTestCase):
     def setUp(self):

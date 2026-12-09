@@ -220,3 +220,100 @@ class RestaurantsAPITestCase(APITestCase):
         self.assertTrue(Order.objects.filter(pk=order.pk).exists())
         self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
         self.assertTrue(Payment.objects.filter(pk=payment.pk).exists())
+
+    def test_owner_email_hidden_from_public_api(self):
+        list_res = self.client.get(self.restaurant_list_url)
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertNotIn('owner_email', list_res.data['results'][0])
+
+        detail_res = self.client.get(
+            reverse('restaurants:restaurant-detail', kwargs={'pk': self.restaurant.id})
+        )
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        self.assertNotIn('owner_email', detail_res.data)
+
+    def test_restaurant_products_and_orders_pagination_and_no_n_plus_one(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.couriers.models import Courier, DeliveryAssignment
+        from apps.delivery.models import Order, OrderItem, Payment
+
+        for i in range(4):
+            Product.objects.create(
+                name=f'Taom {i}',
+                price=Decimal('20000.00'),
+                restaurant=self.restaurant,
+            )
+
+        products_url = reverse(
+            'restaurants:restaurant-products', kwargs={'pk': self.restaurant.id}
+        )
+        page2_res = self.client.get(f'{products_url}?page_size=2&page=2')
+        self.assertEqual(page2_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(page2_res.data['count'], 5)
+        self.assertEqual(len(page2_res.data['results']), 2)
+        self.assertIsNotNone(page2_res.data['previous'])
+
+        courier_user = User.objects.create_user(
+            email='restn1courier@example.com',
+            first_name='Courier',
+            last_name='One',
+            password='StrongPassword123!',
+        )
+        courier = Courier.objects.create(
+            user=courier_user,
+            phone_number='+998901001122',
+            is_approved=True,
+        )
+        product = Product.objects.filter(restaurant=self.restaurant).first()
+
+        def _create_paid_order(idx):
+            o = Order.objects.create(
+                user=self.regular_user,
+                restaurant=self.restaurant,
+                address=f'Manzil {idx}',
+                phone_number='+998901112233',
+                status=Order.Status.PENDING,
+                payment_status=Order.PaymentStatus.PAID,
+                total_price=Decimal('45000.00'),
+            )
+            OrderItem.objects.create(
+                order=o,
+                product=product,
+                quantity=1,
+                price=Decimal('45000.00'),
+            )
+            Payment.objects.create(
+                order=o,
+                amount=Decimal('45000.00'),
+                status=Payment.Status.PAID,
+            )
+            return o
+
+        first_order = _create_paid_order(1)
+        DeliveryAssignment.objects.create(
+            order=first_order,
+            courier=courier,
+            stage=DeliveryAssignment.Stage.RESERVED,
+        )
+
+        self._auth_as('owner@example.com')
+        orders_url = reverse(
+            'restaurants:restaurant-orders', kwargs={'pk': self.restaurant.id}
+        )
+        with CaptureQueriesContext(connection) as ctx_one:
+            res_one = self.client.get(orders_url)
+        self.assertEqual(res_one.status_code, status.HTTP_200_OK)
+
+        for idx in range(2, 6):
+            _create_paid_order(idx)
+
+        with CaptureQueriesContext(connection) as ctx_many:
+            res_many = self.client.get(orders_url)
+        self.assertEqual(res_many.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_many.data['count'], 5)
+        self.assertEqual(len(ctx_many.captured_queries), len(ctx_one.captured_queries))
+
+        paged_orders = self.client.get(f'{orders_url}?page_size=2&page=2')
+        self.assertEqual(paged_orders.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(paged_orders.data['results']), 2)
