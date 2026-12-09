@@ -73,6 +73,37 @@ jobs:
       - name: Run test suite on PostgreSQL
         run: uv run python manage.py test --verbosity=2
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend typecheck
+        run: npm run typecheck
+
+      - name: Run frontend lint
+        run: npm run lint
+
+      - name: Run frontend unit tests
+        run: npm run test
+
+      - name: Build frontend bundle
+        run: npm run build
+
   docker-build:
     runs-on: ubuntu-latest
     steps:

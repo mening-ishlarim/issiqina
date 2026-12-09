@@ -1,0 +1,74 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --bg-page: #fbf8f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3ece1;
+  --bg-elevated: #fffdf9;
+  --text-primary: #1c140f;
+  --text-secondary: #5e5047;
+  --text-muted: #8a7b70;
+  --border-subtle: #e7ddd0;
+  --border-strong: #d4c4b0;
+  --brand-primary: #ea580c;
+  --brand-primary-hover: #c2410c;
+  --brand-soft: #fff1e8;
+  --brand-accent: #f59e0b;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --shadow-card: 0 1px 3px rgba(28, 20, 15, 0.06), 0 8px 24px rgba(28, 20, 15, 0.05);
+}
+
+html.dark {
+  --bg-page: #120d0a;
+  --bg-surface: #1c1511;
+  --bg-subtle: #261d17;
+  --bg-elevated: #221a14;
+  --text-primary: #f7f2ec;
+  --text-secondary: #cabcb0;
+  --text-muted: #96867a;
+  --border-subtle: #332720;
+  --border-strong: #4a392e;
+  --brand-primary: #f97316;
+  --brand-primary-hover: #fb923c;
+  --brand-soft: rgba(249, 115, 22, 0.16);
+  --brand-accent: #fbbf24;
+  --success: #4ade80;
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --warning: #fbbf24;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  z-index: 1;
+}

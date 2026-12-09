@@ -18,6 +18,7 @@ class MultilingualAPITestCase(APITestCase):
             first_name='Multi',
             last_name='Lang',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.category = Category.objects.create(
             name_uz='Milliy taomlar',

@@ -1,0 +1,6039 @@
+openapi: 3.0.3
+info:
+  title: Issiqina API
+  version: 1.0.0
+  description: Issiqina oziq-ovqat yetkazib berish tizimi REST API
+paths:
+  /api/accounts/change-password/:
+    post:
+      operationId: api_accounts_change_password_create
+      description: Change the authenticated user's password and invalidate prior refresh
+        tokens.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/accounts/delete/confirm/:
+    post:
+      operationId: api_accounts_delete_confirm_create
+      description: 'Account deletion step 2: verify email code and permanently delete
+        the account.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteAccountConfirm'
+          description: ''
+  /api/accounts/delete/request/:
+    post:
+      operationId: api_accounts_delete_request_create
+      description: 'Account deletion step 1: send verification code to current email.'
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/accounts/email-change/confirm/:
+    post:
+      operationId: api_accounts_email_change_confirm_create
+      description: 'Email change step 3: verify code sent to new email and update
+        user''s email.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeConfirm'
+          description: ''
+  /api/accounts/email-change/new-email/:
+    post:
+      operationId: api_accounts_email_change_new_email_create
+      description: 'Email change step 2: verify old email code, accept new email,
+        send code to new email.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeNewEmail'
+          description: ''
+  /api/accounts/email-change/request/:
+    post:
+      operationId: api_accounts_email_change_request_create
+      description: 'Email change step 1: send verification code to the user''s current
+        (old) email.'
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/accounts/login/:
+    post:
+      operationId: api_accounts_login_create
+      description: Authenticate a user with email and password and return JWT tokens.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Login'
+          description: ''
+  /api/accounts/logout/:
+    post:
+      operationId: api_accounts_logout_create
+      description: Log out the currently authenticated user and blacklist the refresh
+        token if provided.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logout'
+          description: ''
+  /api/accounts/me/:
+    get:
+      operationId: api_accounts_me_retrieve
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    put:
+      operationId: api_accounts_me_update
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: api_accounts_me_partial_update
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/accounts/password-reset/confirm/:
+    post:
+      operationId: api_accounts_password_reset_confirm_create
+      description: 'Forgot-password step 4: verify confirmation code and activate
+        the new password.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetConfirm'
+          description: ''
+  /api/accounts/password-reset/new-password/:
+    post:
+      operationId: api_accounts_password_reset_new_password_create
+      description: 'Forgot-password step 3: submit new password and send confirmation
+        code to email.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetNewPassword'
+          description: ''
+  /api/accounts/password-reset/request/:
+    post:
+      operationId: api_accounts_password_reset_request_create
+      description: 'Forgot-password step 1: send reset verification code without leaking
+        account existence.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetRequest'
+          description: ''
+  /api/accounts/password-reset/verify/:
+    post:
+      operationId: api_accounts_password_reset_verify_create
+      description: 'Forgot-password step 2: verify reset code and direct to new-password
+        creation path.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetVerify'
+          description: ''
+  /api/accounts/register/:
+    get:
+      operationId: api_accounts_register_retrieve
+      description: 'Step 1 of registration: send verification code to email before
+        creating user.'
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+    post:
+      operationId: api_accounts_register_create
+      description: 'Step 1 of registration: send verification code to email before
+        creating user.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+  /api/accounts/register/verify/:
+    post:
+      operationId: api_accounts_register_verify_create
+      description: 'Step 2 of registration: verify email code and create the user
+        account.'
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterVerify'
+          description: ''
+  /api/accounts/token/:
+    post:
+      operationId: api_accounts_token_create
+      description: JWT token obtain endpoint with login brute-force throttling.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/accounts/token/blacklist/:
+    post:
+      operationId: api_accounts_token_blacklist_create
+      description: JWT token blacklist endpoint with token-endpoint throttling.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /api/accounts/token/refresh/:
+    post:
+      operationId: api_accounts_token_refresh_create
+      description: JWT token refresh endpoint with token-endpoint throttling.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/accounts/token/verify/:
+    post:
+      operationId: api_accounts_token_verify_create
+      description: JWT token verify endpoint with token-endpoint throttling.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /api/couriers/deliveries/:
+    get:
+      operationId: api_couriers_deliveries_list
+      description: 'Courier delivery workflow: view reserved orders, claim waiting
+        orders, pickup, complete, or reject.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stage
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - delivered
+          - picked_up
+          - rejected
+          - reserved
+        description: |-
+          * `reserved` - Kuryerga bron qilingan (restoranga borish)
+          * `picked_up` - Zakaz olindi (mijozga borish)
+          * `delivered` - Yetkazib berildi
+          * `rejected` - Rad etilgan
+          * `cancelled` - Bekor qilingan
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeliveryAssignmentList'
+          description: ''
+  /api/couriers/deliveries/{id}/:
+    get:
+      operationId: api_couriers_deliveries_retrieve
+      description: 'Courier delivery workflow: view reserved orders, claim waiting
+        orders, pickup, complete, or reject.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/deliveries/{id}/delivered/:
+    post:
+      operationId: api_couriers_deliveries_delivered_create
+      description: Courier confirms delivery to customer and becomes available for
+        waiting orders.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/deliveries/{id}/picked-up/:
+    post:
+      operationId: api_couriers_deliveries_picked_up_create
+      description: Courier confirms 'zakazni oldim' at the restaurant; destination
+        switches to customer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/deliveries/{id}/reject/:
+    post:
+      operationId: api_couriers_deliveries_reject_create
+      description: Reject a reserved order before pickup and re-reserve to the next
+        nearest courier.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/deliveries/active/:
+    get:
+      operationId: api_couriers_deliveries_active_retrieve
+      description: Return the courier's currently active reserved or picked-up delivery.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/deliveries/claim-nearest/:
+    post:
+      operationId: api_couriers_deliveries_claim_nearest_create
+      description: Claim the nearest waiting paid order if this courier is currently
+        free.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /api/couriers/me/:
+    get:
+      operationId: api_couriers_me_retrieve
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+    put:
+      operationId: api_couriers_me_update
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+    patch:
+      operationId: api_couriers_me_partial_update
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+  /api/couriers/me/location/:
+    post:
+      operationId: api_couriers_me_location_create
+      description: Update the authenticated courier's live GPS coordinates.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierLocation'
+          description: ''
+  /api/couriers/register/:
+    post:
+      operationId: api_couriers_register_create
+      description: Register the authenticated user as a courier.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierRegister'
+          description: ''
+  /api/delivery/orders/:
+    get:
+      operationId: api_delivery_orders_list
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: payment_status
+        schema:
+          type: string
+          enum:
+          - paid
+          - refunded
+          - unpaid
+        description: |-
+          * `unpaid` - To'lanmagan
+          * `paid` - To'langan
+          * `refunded` - Qaytarilgan
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - awaiting_payment
+          - cancelled
+          - confirmed
+          - delivered
+          - on_the_way
+          - pending
+          - preparing
+        description: |-
+          * `awaiting_payment` - To'lov kutilmoqda
+          * `pending` - Kutilmoqda
+          * `confirmed` - Tasdiqlangan
+          * `preparing` - Tayyorlanmoqda
+          * `on_the_way` - Yo'lda
+          * `delivered` - Yetkazib berildi
+          * `cancelled` - Bekor qilindi
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderList'
+          description: ''
+    post:
+      operationId: api_delivery_orders_create
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreate'
+          description: ''
+  /api/delivery/orders/{id}/:
+    get:
+      operationId: api_delivery_orders_retrieve
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/delivery/orders/{id}/cancel/:
+    post:
+      operationId: api_delivery_orders_cancel_create
+      description: Atomically cancel an order (Order -> Assignment -> Courier), refund
+        paid orders, notify restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/delivery/orders/{id}/pay/:
+    get:
+      operationId: api_delivery_orders_pay_retrieve
+      description: Return payment details for frontend (GET) or process demo card
+        payment (POST).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPayment'
+          description: ''
+    post:
+      operationId: api_delivery_orders_pay_create
+      description: Return payment details for frontend (GET) or process demo card
+        payment (POST).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPayment'
+          description: ''
+  /api/health/:
+    get:
+      operationId: api_health_retrieve
+      description: Healthcheck endpoint verifying service and database connectivity.
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/languages/:
+    get:
+      operationId: api_languages_retrieve
+      description: Return available API languages and their dedicated base endpoints.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/products/:
+    get:
+      operationId: api_products_list
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: is_available
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: price__gte
+        schema:
+          type: number
+      - in: query
+        name: price__lte
+        schema:
+          type: number
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+    post:
+      operationId: api_products_create
+      description: CRUD viewset for products (public read, owner/admin write).
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+  /api/products/{id}/:
+    get:
+      operationId: api_products_retrieve
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    put:
+      operationId: api_products_update
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    patch:
+      operationId: api_products_partial_update
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    delete:
+      operationId: api_products_destroy
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/products/categories/:
+    get:
+      operationId: api_products_categories_list
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductCategoryList'
+          description: ''
+    post:
+      operationId: api_products_categories_create
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+  /api/products/categories/{id}/:
+    get:
+      operationId: api_products_categories_retrieve
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    put:
+      operationId: api_products_categories_update
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    patch:
+      operationId: api_products_categories_partial_update
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    delete:
+      operationId: api_products_categories_destroy
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/restaurants/:
+    get:
+      operationId: api_restaurants_list
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: is_open
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRestaurantList'
+          description: ''
+    post:
+      operationId: api_restaurants_create
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /api/restaurants/{id}/:
+    get:
+      operationId: api_restaurants_retrieve
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    put:
+      operationId: api_restaurants_update
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    patch:
+      operationId: api_restaurants_partial_update
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    delete:
+      operationId: api_restaurants_destroy
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/restaurants/{id}/orders/:
+    get:
+      operationId: api_restaurants_orders_retrieve
+      description: Return paginated paid/refunded orders received by this restaurant
+        (owner or admin only).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /api/restaurants/{id}/orders/{order_id}/confirm/:
+    post:
+      operationId: api_restaurants_orders_confirm_create
+      description: Confirm a pending paid order at the restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /api/restaurants/{id}/orders/{order_id}/preparing/:
+    post:
+      operationId: api_restaurants_orders_preparing_create
+      description: Mark a confirmed order as preparing at the restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /api/restaurants/{id}/products/:
+    get:
+      operationId: api_restaurants_products_retrieve
+      description: Return paginated products belonging to this restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /api/restaurants/categories/:
+    get:
+      operationId: api_restaurants_categories_list
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: ''
+    post:
+      operationId: api_restaurants_categories_create
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/restaurants/categories/{id}/:
+    get:
+      operationId: api_restaurants_categories_retrieve
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    put:
+      operationId: api_restaurants_categories_update
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: api_restaurants_categories_partial_update
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    delete:
+      operationId: api_restaurants_categories_destroy
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/restaurants/mine/:
+    get:
+      operationId: api_restaurants_mine_retrieve
+      description: Return paginated restaurants owned by the authenticated user.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/accounts/change-password/:
+    post:
+      operationId: uz_api_accounts_change_password_create
+      description: Change the authenticated user's password and invalidate prior refresh
+        tokens.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /uz/api/accounts/delete/confirm/:
+    post:
+      operationId: uz_api_accounts_delete_confirm_create
+      description: 'Account deletion step 2: verify email code and permanently delete
+        the account.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteAccountConfirm'
+          description: ''
+  /uz/api/accounts/delete/request/:
+    post:
+      operationId: uz_api_accounts_delete_request_create
+      description: 'Account deletion step 1: send verification code to current email.'
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /uz/api/accounts/email-change/confirm/:
+    post:
+      operationId: uz_api_accounts_email_change_confirm_create
+      description: 'Email change step 3: verify code sent to new email and update
+        user''s email.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeConfirm'
+          description: ''
+  /uz/api/accounts/email-change/new-email/:
+    post:
+      operationId: uz_api_accounts_email_change_new_email_create
+      description: 'Email change step 2: verify old email code, accept new email,
+        send code to new email.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeNewEmailRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeNewEmail'
+          description: ''
+  /uz/api/accounts/email-change/request/:
+    post:
+      operationId: uz_api_accounts_email_change_request_create
+      description: 'Email change step 1: send verification code to the user''s current
+        (old) email.'
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /uz/api/accounts/login/:
+    post:
+      operationId: uz_api_accounts_login_create
+      description: Authenticate a user with email and password and return JWT tokens.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Login'
+          description: ''
+  /uz/api/accounts/logout/:
+    post:
+      operationId: uz_api_accounts_logout_create
+      description: Log out the currently authenticated user and blacklist the refresh
+        token if provided.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Logout'
+          description: ''
+  /uz/api/accounts/me/:
+    get:
+      operationId: uz_api_accounts_me_retrieve
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    put:
+      operationId: uz_api_accounts_me_update
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: uz_api_accounts_me_partial_update
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /uz/api/accounts/password-reset/confirm/:
+    post:
+      operationId: uz_api_accounts_password_reset_confirm_create
+      description: 'Forgot-password step 4: verify confirmation code and activate
+        the new password.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetConfirm'
+          description: ''
+  /uz/api/accounts/password-reset/new-password/:
+    post:
+      operationId: uz_api_accounts_password_reset_new_password_create
+      description: 'Forgot-password step 3: submit new password and send confirmation
+        code to email.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetNewPasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetNewPassword'
+          description: ''
+  /uz/api/accounts/password-reset/request/:
+    post:
+      operationId: uz_api_accounts_password_reset_request_create
+      description: 'Forgot-password step 1: send reset verification code without leaking
+        account existence.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetRequest'
+          description: ''
+  /uz/api/accounts/password-reset/verify/:
+    post:
+      operationId: uz_api_accounts_password_reset_verify_create
+      description: 'Forgot-password step 2: verify reset code and direct to new-password
+        creation path.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetVerifyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetVerify'
+          description: ''
+  /uz/api/accounts/register/:
+    get:
+      operationId: uz_api_accounts_register_retrieve
+      description: 'Step 1 of registration: send verification code to email before
+        creating user.'
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+    post:
+      operationId: uz_api_accounts_register_create
+      description: 'Step 1 of registration: send verification code to email before
+        creating user.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+  /uz/api/accounts/register/verify/:
+    post:
+      operationId: uz_api_accounts_register_verify_create
+      description: 'Step 2 of registration: verify email code and create the user
+        account.'
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterVerifyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterVerify'
+          description: ''
+  /uz/api/accounts/token/:
+    post:
+      operationId: uz_api_accounts_token_create
+      description: JWT token obtain endpoint with login brute-force throttling.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /uz/api/accounts/token/blacklist/:
+    post:
+      operationId: uz_api_accounts_token_blacklist_create
+      description: JWT token blacklist endpoint with token-endpoint throttling.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenBlacklistRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /uz/api/accounts/token/refresh/:
+    post:
+      operationId: uz_api_accounts_token_refresh_create
+      description: JWT token refresh endpoint with token-endpoint throttling.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /uz/api/accounts/token/verify/:
+    post:
+      operationId: uz_api_accounts_token_verify_create
+      description: JWT token verify endpoint with token-endpoint throttling.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /uz/api/couriers/deliveries/:
+    get:
+      operationId: uz_api_couriers_deliveries_list
+      description: 'Courier delivery workflow: view reserved orders, claim waiting
+        orders, pickup, complete, or reject.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stage
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - delivered
+          - picked_up
+          - rejected
+          - reserved
+        description: |-
+          * `reserved` - Kuryerga bron qilingan (restoranga borish)
+          * `picked_up` - Zakaz olindi (mijozga borish)
+          * `delivered` - Yetkazib berildi
+          * `rejected` - Rad etilgan
+          * `cancelled` - Bekor qilingan
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeliveryAssignmentList'
+          description: ''
+  /uz/api/couriers/deliveries/{id}/:
+    get:
+      operationId: uz_api_couriers_deliveries_retrieve
+      description: 'Courier delivery workflow: view reserved orders, claim waiting
+        orders, pickup, complete, or reject.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/deliveries/{id}/delivered/:
+    post:
+      operationId: uz_api_couriers_deliveries_delivered_create
+      description: Courier confirms delivery to customer and becomes available for
+        waiting orders.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/deliveries/{id}/picked-up/:
+    post:
+      operationId: uz_api_couriers_deliveries_picked_up_create
+      description: Courier confirms 'zakazni oldim' at the restaurant; destination
+        switches to customer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/deliveries/{id}/reject/:
+    post:
+      operationId: uz_api_couriers_deliveries_reject_create
+      description: Reject a reserved order before pickup and re-reserve to the next
+        nearest courier.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Delivery Assignment.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/deliveries/active/:
+    get:
+      operationId: uz_api_couriers_deliveries_active_retrieve
+      description: Return the courier's currently active reserved or picked-up delivery.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/deliveries/claim-nearest/:
+    post:
+      operationId: uz_api_couriers_deliveries_claim_nearest_create
+      description: Claim the nearest waiting paid order if this courier is currently
+        free.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryAssignment'
+          description: ''
+  /uz/api/couriers/me/:
+    get:
+      operationId: uz_api_couriers_me_retrieve
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+    put:
+      operationId: uz_api_couriers_me_update
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+    patch:
+      operationId: uz_api_couriers_me_partial_update
+      description: Retrieve or update the authenticated courier's profile and availability.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCourierRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Courier'
+          description: ''
+  /uz/api/couriers/me/location/:
+    post:
+      operationId: uz_api_couriers_me_location_create
+      description: Update the authenticated courier's live GPS coordinates.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierLocationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierLocation'
+          description: ''
+  /uz/api/couriers/register/:
+    post:
+      operationId: uz_api_couriers_register_create
+      description: Register the authenticated user as a courier.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourierRegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierRegister'
+          description: ''
+  /uz/api/delivery/orders/:
+    get:
+      operationId: uz_api_delivery_orders_list
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: payment_status
+        schema:
+          type: string
+          enum:
+          - paid
+          - refunded
+          - unpaid
+        description: |-
+          * `unpaid` - To'lanmagan
+          * `paid` - To'langan
+          * `refunded` - Qaytarilgan
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - awaiting_payment
+          - cancelled
+          - confirmed
+          - delivered
+          - on_the_way
+          - pending
+          - preparing
+        description: |-
+          * `awaiting_payment` - To'lov kutilmoqda
+          * `pending` - Kutilmoqda
+          * `confirmed` - Tasdiqlangan
+          * `preparing` - Tayyorlanmoqda
+          * `on_the_way` - Yo'lda
+          * `delivered` - Yetkazib berildi
+          * `cancelled` - Bekor qilindi
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderList'
+          description: ''
+    post:
+      operationId: uz_api_delivery_orders_create
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreate'
+          description: ''
+  /uz/api/delivery/orders/{id}/:
+    get:
+      operationId: uz_api_delivery_orders_retrieve
+      description: Order placement, demo payment, and tracking endpoint for authenticated
+        users.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /uz/api/delivery/orders/{id}/cancel/:
+    post:
+      operationId: uz_api_delivery_orders_cancel_create
+      description: Atomically cancel an order (Order -> Assignment -> Courier), refund
+        paid orders, notify restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /uz/api/delivery/orders/{id}/pay/:
+    get:
+      operationId: uz_api_delivery_orders_pay_retrieve
+      description: Return payment details for frontend (GET) or process demo card
+        payment (POST).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPayment'
+          description: ''
+    post:
+      operationId: uz_api_delivery_orders_pay_create
+      description: Return payment details for frontend (GET) or process demo card
+        payment (POST).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Order.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DemoPaymentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoPayment'
+          description: ''
+  /uz/api/health/:
+    get:
+      operationId: uz_api_health_retrieve
+      description: Healthcheck endpoint verifying service and database connectivity.
+      tags:
+      - uz
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /uz/api/languages/:
+    get:
+      operationId: uz_api_languages_retrieve
+      description: Return available API languages and their dedicated base endpoints.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /uz/api/products/:
+    get:
+      operationId: uz_api_products_list
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: is_available
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: price__gte
+        schema:
+          type: number
+      - in: query
+        name: price__lte
+        schema:
+          type: number
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+    post:
+      operationId: uz_api_products_create
+      description: CRUD viewset for products (public read, owner/admin write).
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+  /uz/api/products/{id}/:
+    get:
+      operationId: uz_api_products_retrieve
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    put:
+      operationId: uz_api_products_update
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    patch:
+      operationId: uz_api_products_partial_update
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    delete:
+      operationId: uz_api_products_destroy
+      description: CRUD viewset for products (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /uz/api/products/categories/:
+    get:
+      operationId: uz_api_products_categories_list
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: restaurant
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductCategoryList'
+          description: ''
+    post:
+      operationId: uz_api_products_categories_create
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+  /uz/api/products/categories/{id}/:
+    get:
+      operationId: uz_api_products_categories_retrieve
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    put:
+      operationId: uz_api_products_categories_update
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    patch:
+      operationId: uz_api_products_categories_partial_update
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    delete:
+      operationId: uz_api_products_categories_destroy
+      description: CRUD viewset for restaurant product categories (public read, owner/admin
+        write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Product Category.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /uz/api/restaurants/:
+    get:
+      operationId: uz_api_restaurants_list
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: is_open
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRestaurantList'
+          description: ''
+    post:
+      operationId: uz_api_restaurants_create
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/restaurants/{id}/:
+    get:
+      operationId: uz_api_restaurants_retrieve
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    put:
+      operationId: uz_api_restaurants_update
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    patch:
+      operationId: uz_api_restaurants_partial_update
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRestaurantRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+    delete:
+      operationId: uz_api_restaurants_destroy
+      description: CRUD viewset for restaurants (public read, owner/admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /uz/api/restaurants/{id}/orders/:
+    get:
+      operationId: uz_api_restaurants_orders_retrieve
+      description: Return paginated paid/refunded orders received by this restaurant
+        (owner or admin only).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/restaurants/{id}/orders/{order_id}/confirm/:
+    post:
+      operationId: uz_api_restaurants_orders_confirm_create
+      description: Confirm a pending paid order at the restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/restaurants/{id}/orders/{order_id}/preparing/:
+    post:
+      operationId: uz_api_restaurants_orders_preparing_create
+      description: Mark a confirmed order as preparing at the restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      - in: path
+        name: order_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestaurantRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/restaurants/{id}/products/:
+    get:
+      operationId: uz_api_restaurants_products_retrieve
+      description: Return paginated products belonging to this restaurant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Restaurant.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+  /uz/api/restaurants/categories/:
+    get:
+      operationId: uz_api_restaurants_categories_list
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategoryList'
+          description: ''
+    post:
+      operationId: uz_api_restaurants_categories_create
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /uz/api/restaurants/categories/{id}/:
+    get:
+      operationId: uz_api_restaurants_categories_retrieve
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    put:
+      operationId: uz_api_restaurants_categories_update
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: uz_api_restaurants_categories_partial_update
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - uz
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    delete:
+      operationId: uz_api_restaurants_categories_destroy
+      description: CRUD viewset for restaurant categories (public read, admin write).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Category.
+        required: true
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /uz/api/restaurants/mine/:
+    get:
+      operationId: uz_api_restaurants_mine_retrieve
+      description: Return paginated restaurants owned by the authenticated user.
+      tags:
+      - uz
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+          description: ''
+components:
+  schemas:
+    CardBrandEnum:
+      enum:
+      - visa
+      - uzcard
+      - humo
+      - other
+      type: string
+      description: |-
+        * `visa` - Visa
+        * `uzcard` - Uzcard
+        * `humo` - Humo
+        * `other` - Boshqa karta
+    Category:
+      type: object
+      description: Serializer for restaurant categories with uz/ru/en translations.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - updated_at
+    CategoryRequest:
+      type: object
+      description: Serializer for restaurant categories with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+    ChangePasswordRequest:
+      type: object
+      description: Serializer for changing the authenticated user's password.
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - new_password
+      - new_password_confirm
+      - old_password
+    Courier:
+      type: object
+      description: Serializer for reading and updating a courier's own profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          maxLength: 20
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        is_approved:
+          type: boolean
+          readOnly: true
+        is_available:
+          type: boolean
+        is_busy:
+          type: boolean
+          readOnly: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        location_updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - email
+      - first_name
+      - id
+      - is_approved
+      - is_busy
+      - last_name
+      - location_updated_at
+      - phone_number
+      - updated_at
+      - user
+    CourierLocation:
+      type: object
+      description: Serializer for updating a courier's live GPS coordinates.
+      properties:
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+      required:
+      - latitude
+      - longitude
+    CourierLocationRequest:
+      type: object
+      description: Serializer for updating a courier's live GPS coordinates.
+      properties:
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+      required:
+      - latitude
+      - longitude
+    CourierRegister:
+      type: object
+      description: Serializer for registering the authenticated user as a courier.
+      properties:
+        phone_number:
+          type: string
+          maxLength: 20
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - phone_number
+    CourierRegisterRequest:
+      type: object
+      description: Serializer for registering the authenticated user as a courier.
+      properties:
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - phone_number
+    CourierRequest:
+      type: object
+      description: Serializer for reading and updating a courier's own profile.
+      properties:
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        is_available:
+          type: boolean
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - phone_number
+    DeleteAccountConfirm:
+      type: object
+      description: 'Account deletion step 2: verify email code and delete the authenticated
+        user.'
+      properties:
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+        refresh:
+          type: string
+      required:
+      - code
+    DeleteAccountConfirmRequest:
+      type: object
+      description: 'Account deletion step 2: verify email code and delete the authenticated
+        user.'
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - code
+    DeliveryAssignment:
+      type: object
+      description: Serializer for courier deliveries with stage-aware destination
+        guidance.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        order:
+          type: integer
+          readOnly: true
+        order_status:
+          type: string
+          readOnly: true
+        restaurant_name:
+          type: string
+          readOnly: true
+        total_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/StageEnum'
+          readOnly: true
+          default: reserved
+        distance_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        destination:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        reserved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        picked_up_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - delivered_at
+      - destination
+      - distance_km
+      - id
+      - order
+      - order_status
+      - picked_up_at
+      - reserved_at
+      - restaurant_name
+      - stage
+      - total_price
+    DemoPayment:
+      type: object
+      description: Serializer for processing demo card payment (CVV required only
+        for Visa).
+      properties:
+        card_number:
+          type: string
+          maxLength: 25
+        cvv:
+          type: string
+          maxLength: 4
+      required:
+      - card_number
+    DemoPaymentRequest:
+      type: object
+      description: Serializer for processing demo card payment (CVV required only
+        for Visa).
+      properties:
+        card_number:
+          type: string
+          minLength: 1
+          maxLength: 25
+        cvv:
+          type: string
+          maxLength: 4
+      required:
+      - card_number
+    EmailChangeConfirm:
+      type: object
+      description: 'Email change step 3: verify code sent to new email and update
+        user.email.'
+      properties:
+        new_email:
+          type: string
+          format: email
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+      required:
+      - code
+      - new_email
+    EmailChangeConfirmRequest:
+      type: object
+      description: 'Email change step 3: verify code sent to new email and update
+        user.email.'
+      properties:
+        new_email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+      - code
+      - new_email
+    EmailChangeNewEmail:
+      type: object
+      description: 'Email change step 2: verify old email code and send confirmation
+        code to new email.'
+      properties:
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+        new_email:
+          type: string
+          format: email
+      required:
+      - code
+      - new_email
+    EmailChangeNewEmailRequest:
+      type: object
+      description: 'Email change step 2: verify old email code and send confirmation
+        code to new email.'
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+        new_email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - code
+      - new_email
+    Login:
+      type: object
+      description: Serializer for authenticating a user with email and password.
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    LoginRequest:
+      type: object
+      description: Serializer for authenticating a user with email and password.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    Logout:
+      type: object
+      description: Serializer for logging out and optionally blacklisting a refresh
+        token.
+      properties:
+        refresh:
+          type: string
+    LogoutRequest:
+      type: object
+      description: Serializer for logging out and optionally blacklisting a refresh
+        token.
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+    NullEnum:
+      enum:
+      - null
+    Order:
+      type: object
+      description: Read serializer for delivery orders including breakdown, payment
+        URL, and assigned courier.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: integer
+          readOnly: true
+        user_email:
+          type: string
+          format: email
+          readOnly: true
+        restaurant:
+          type: integer
+          readOnly: true
+        restaurant_name:
+          type: string
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        phone_number:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/OrderStatusEnum'
+          readOnly: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        subtotal_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        delivery_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        total_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        payment_url:
+          type: string
+          readOnly: true
+        payment:
+          allOf:
+          - $ref: '#/components/schemas/Payment'
+          readOnly: true
+        assigned_courier:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address
+      - assigned_courier
+      - created_at
+      - delivery_fee
+      - id
+      - items
+      - latitude
+      - longitude
+      - note
+      - payment
+      - payment_status
+      - payment_url
+      - phone_number
+      - restaurant
+      - restaurant_name
+      - status
+      - subtotal_price
+      - total_price
+      - updated_at
+      - user
+      - user_email
+    OrderCreate:
+      type: object
+      description: Serializer for placing a single-restaurant order with required
+        delivery coordinates.
+      properties:
+        restaurant:
+          type: integer
+        address:
+          type: string
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        phone_number:
+          type: string
+          maxLength: 20
+        note:
+          type: string
+          nullable: true
+      required:
+      - address
+      - latitude
+      - longitude
+      - phone_number
+      - restaurant
+    OrderCreateRequest:
+      type: object
+      description: Serializer for placing a single-restaurant order with required
+        delivery coordinates.
+      properties:
+        restaurant:
+          type: integer
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        note:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemInputRequest'
+          writeOnly: true
+      required:
+      - address
+      - items
+      - latitude
+      - longitude
+      - phone_number
+      - restaurant
+    OrderItem:
+      type: object
+      description: Read serializer for order line items.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product:
+          type: integer
+        product_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - id
+      - price
+      - product
+      - product_name
+      - subtotal
+    OrderItemInput:
+      type: object
+      description: Input serializer for a single item when placing an order.
+      properties:
+        product:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - product
+      - quantity
+    OrderItemInputRequest:
+      type: object
+      description: Input serializer for a single item when placing an order.
+      properties:
+        product:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - product
+      - quantity
+    OrderItemRequest:
+      type: object
+      description: Read serializer for order line items.
+      properties:
+        product:
+          type: integer
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - price
+      - product
+    OrderStatusEnum:
+      enum:
+      - awaiting_payment
+      - pending
+      - confirmed
+      - preparing
+      - on_the_way
+      - delivered
+      - cancelled
+      type: string
+      description: |-
+        * `awaiting_payment` - To'lov kutilmoqda
+        * `pending` - Kutilmoqda
+        * `confirmed` - Tasdiqlangan
+        * `preparing` - Tayyorlanmoqda
+        * `on_the_way` - Yo'lda
+        * `delivered` - Yetkazib berildi
+        * `cancelled` - Bekor qilindi
+    PaginatedCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PaginatedDeliveryAssignmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryAssignment'
+    PaginatedOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+    PaginatedProductCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductCategory'
+    PaginatedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    PaginatedRestaurantList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Restaurant'
+    PasswordResetConfirm:
+      type: object
+      description: 'Forgot-password step 4: verify confirmation code and apply the
+        new password.'
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+      required:
+      - code
+      - email
+    PasswordResetConfirmRequest:
+      type: object
+      description: 'Forgot-password step 4: verify confirmation code and apply the
+        new password.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+      - code
+      - email
+    PasswordResetNewPassword:
+      type: object
+      description: 'Forgot-password step 3: set new password and send confirmation
+        code to email.'
+      properties:
+        email:
+          type: string
+          format: email
+        reset_token:
+          type: string
+          format: uuid
+      required:
+      - email
+      - reset_token
+    PasswordResetNewPasswordRequest:
+      type: object
+      description: 'Forgot-password step 3: set new password and send confirmation
+        code to email.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        reset_token:
+          type: string
+          format: uuid
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - new_password
+      - new_password_confirm
+      - reset_token
+    PasswordResetRequest:
+      type: object
+      description: 'Forgot-password step 1: send verification code if email belongs
+        to an active user.'
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    PasswordResetRequestRequest:
+      type: object
+      description: 'Forgot-password step 1: send verification code if email belongs
+        to an active user.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
+    PasswordResetVerify:
+      type: object
+      description: 'Forgot-password step 2: verify email code and unlock the new-password
+        path.'
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+      required:
+      - code
+      - email
+    PasswordResetVerifyRequest:
+      type: object
+      description: 'Forgot-password step 2: verify email code and unlock the new-password
+        path.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+      - code
+      - email
+    PatchedCategoryRequest:
+      type: object
+      description: Serializer for restaurant categories with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+    PatchedCourierRequest:
+      type: object
+      description: Serializer for reading and updating a courier's own profile.
+      properties:
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        is_available:
+          type: boolean
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+    PatchedProductCategoryRequest:
+      type: object
+      description: Serializer for restaurant product categories with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        restaurant:
+          type: integer
+    PatchedProductRequest:
+      type: object
+      description: Serializer for restaurant products with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        image:
+          type: string
+          format: binary
+          nullable: true
+        is_available:
+          type: boolean
+        restaurant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+    PatchedRestaurantRequest:
+      type: object
+      description: Serializer for restaurants with uz/ru/en translations, owner, coordinates,
+        and hours.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        logo:
+          type: string
+          format: binary
+          nullable: true
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        address_uz:
+          type: string
+          nullable: true
+          title: Address [uz]
+          maxLength: 255
+        address_ru:
+          type: string
+          nullable: true
+          title: Address [ru]
+          maxLength: 255
+        address_en:
+          type: string
+          nullable: true
+          title: Address [en]
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        category:
+          type: integer
+          nullable: true
+        is_open:
+          type: boolean
+        open_time:
+          type: string
+          format: time
+          nullable: true
+        close_time:
+          type: string
+          format: time
+          nullable: true
+    PatchedUserRequest:
+      type: object
+      description: Serializer for reading and updating the authenticated user's profile.
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        bio:
+          type: string
+          nullable: true
+        bothday:
+          type: string
+          format: date
+          nullable: true
+    Payment:
+      type: object
+      description: Read serializer for demo payment records.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        card_brand:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CardBrandEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        card_last4:
+          type: string
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - card_brand
+      - card_last4
+      - created_at
+      - id
+      - paid_at
+      - status
+    PaymentStatusEnum:
+      enum:
+      - unpaid
+      - paid
+      - refunded
+      type: string
+      description: |-
+        * `unpaid` - To'lanmagan
+        * `paid` - To'langan
+        * `refunded` - Qaytarilgan
+    Product:
+      type: object
+      description: Serializer for restaurant products with uz/ru/en translations.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+        is_available:
+          type: boolean
+        restaurant:
+          type: integer
+        restaurant_name:
+          type: string
+          readOnly: true
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category_name
+      - created_at
+      - id
+      - price
+      - restaurant
+      - restaurant_name
+      - updated_at
+    ProductCategory:
+      type: object
+      description: Serializer for restaurant product categories with uz/ru/en translations.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        restaurant:
+          type: integer
+        restaurant_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - restaurant
+      - restaurant_name
+      - updated_at
+    ProductCategoryRequest:
+      type: object
+      description: Serializer for restaurant product categories with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        restaurant:
+          type: integer
+      required:
+      - restaurant
+    ProductRequest:
+      type: object
+      description: Serializer for restaurant products with uz/ru/en translations.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        image:
+          type: string
+          format: binary
+          nullable: true
+        is_available:
+          type: boolean
+        restaurant:
+          type: integer
+        category:
+          type: integer
+          nullable: true
+      required:
+      - price
+      - restaurant
+    Register:
+      type: object
+      description: 'Step 1 of registration: validate user data and send email verification
+        code.'
+      properties:
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        bio:
+          type: string
+          nullable: true
+        bothday:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - email
+      - first_name
+      - last_name
+    RegisterRequest:
+      type: object
+      description: 'Step 1 of registration: validate user data and send email verification
+        code.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        bio:
+          type: string
+          nullable: true
+        bothday:
+          type: string
+          format: date
+          nullable: true
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - first_name
+      - last_name
+      - password
+      - password_confirm
+    RegisterVerify:
+      type: object
+      description: 'Step 2 of registration: verify email code and create the User
+        account.'
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+      required:
+      - code
+      - email
+    RegisterVerifyRequest:
+      type: object
+      description: 'Step 2 of registration: verify email code and create the User
+        account.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+      - code
+      - email
+    Restaurant:
+      type: object
+      description: Serializer for restaurants with uz/ru/en translations, owner, coordinates,
+        and hours.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        owner:
+          type: integer
+          readOnly: true
+          nullable: true
+        name:
+          type: string
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        logo:
+          type: string
+          format: uri
+          nullable: true
+        address:
+          type: string
+          maxLength: 255
+        address_uz:
+          type: string
+          nullable: true
+          title: Address [uz]
+          maxLength: 255
+        address_ru:
+          type: string
+          nullable: true
+          title: Address [ru]
+          maxLength: 255
+        address_en:
+          type: string
+          nullable: true
+          title: Address [en]
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phone_number:
+          type: string
+          maxLength: 20
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        is_open:
+          type: boolean
+        open_time:
+          type: string
+          format: time
+          nullable: true
+        close_time:
+          type: string
+          format: time
+          nullable: true
+        is_currently_open:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category_name
+      - created_at
+      - id
+      - is_currently_open
+      - owner
+      - phone_number
+      - updated_at
+    RestaurantRequest:
+      type: object
+      description: Serializer for restaurants with uz/ru/en translations, owner, coordinates,
+        and hours.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name_uz:
+          type: string
+          nullable: true
+          title: Name [uz]
+          maxLength: 255
+        name_ru:
+          type: string
+          nullable: true
+          title: Name [ru]
+          maxLength: 255
+        name_en:
+          type: string
+          nullable: true
+          title: Name [en]
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        description_uz:
+          type: string
+          nullable: true
+          title: Description [uz]
+        description_ru:
+          type: string
+          nullable: true
+          title: Description [ru]
+        description_en:
+          type: string
+          nullable: true
+          title: Description [en]
+        logo:
+          type: string
+          format: binary
+          nullable: true
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        address_uz:
+          type: string
+          nullable: true
+          title: Address [uz]
+          maxLength: 255
+        address_ru:
+          type: string
+          nullable: true
+          title: Address [ru]
+          maxLength: 255
+        address_en:
+          type: string
+          nullable: true
+          title: Address [en]
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phone_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+        category:
+          type: integer
+          nullable: true
+        is_open:
+          type: boolean
+        open_time:
+          type: string
+          format: time
+          nullable: true
+        close_time:
+          type: string
+          format: time
+          nullable: true
+      required:
+      - phone_number
+    StageEnum:
+      enum:
+      - reserved
+      - picked_up
+      - delivered
+      - rejected
+      - cancelled
+      type: string
+      description: |-
+        * `reserved` - Kuryerga bron qilingan (restoranga borish)
+        * `picked_up` - Zakaz olindi (mijozga borish)
+        * `delivered` - Yetkazib berildi
+        * `rejected` - Rad etilgan
+        * `cancelled` - Bekor qilingan
+    TokenBlacklistRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - refresh
+    TokenObtainPair:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
+    TokenObtainPairRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    TokenVerifyRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - token
+    User:
+      type: object
+      description: Serializer for reading and updating the authenticated user's profile.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        bio:
+          type: string
+          nullable: true
+        bothday:
+          type: string
+          format: date
+          nullable: true
+        is_restaurant_owner:
+          type: boolean
+          readOnly: true
+          title: Restoran egasi
+          description: Faqat admin panel orqali ruxsat beriladi. Ruxsat berilgach
+            foydalanuvchiga Restoranim bo'limi ochiladi.
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_joined
+      - email
+      - first_name
+      - id
+      - is_restaurant_owner
+      - last_name
+    UserRequest:
+      type: object
+      description: Serializer for reading and updating the authenticated user's profile.
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        bio:
+          type: string
+          nullable: true
+        bothday:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - first_name
+      - last_name
+    VehicleTypeEnum:
+      enum:
+      - foot
+      - bicycle
+      - scooter
+      - car
+      type: string
+      description: |-
+        * `foot` - Piyoda
+        * `bicycle` - Velosiped
+        * `scooter` - Skuter
+        * `car` - Avtomobil
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

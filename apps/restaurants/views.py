@@ -5,7 +5,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.base.permissions import IsAdminOrReadOnly, IsAdminOrRestaurantOwner
+from apps.base.permissions import (
+    IsAdminOrReadOnly,
+    IsAdminOrRestaurantOwner,
+    IsApprovedRestaurantOwner,
+)
 from apps.delivery.models import Order
 from apps.delivery.realtime import notify_order_update
 from apps.delivery.serializers import OrderSerializer
@@ -51,7 +55,13 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         locked.soft_delete()
 
     def _ensure_restaurant_manager(self, request, restaurant):
-        if not (request.user.is_staff or restaurant.owner_id == request.user.id):
+        if not (
+            request.user.is_staff
+            or (
+                getattr(request.user, 'is_restaurant_owner', False)
+                and restaurant.owner_id == request.user.id
+            )
+        ):
             raise PermissionDenied(
                 "Siz ushbu restoran buyurtmalarini boshqarish huquqiga ega emassiz."
             )
@@ -63,6 +73,17 @@ class RestaurantViewSet(viewsets.ModelViewSet):
             return self.get_paginated_response(serializer.data)
         serializer = serializer_cls(queryset, many=True, context={'request': request})
         return Response(serializer.data)
+
+    @action(
+        detail=False,
+        methods=['get'],
+        url_path='mine',
+        permission_classes=[IsApprovedRestaurantOwner],
+    )
+    def mine(self, request):
+        """Return paginated restaurants owned by the authenticated user."""
+        owned = self.filter_queryset(self.get_queryset().filter(owner=request.user))
+        return self._paginated_response(owned, RestaurantSerializer, request)
 
     @action(detail=True, methods=['get'], url_path='products')
     def products(self, request, pk=None):

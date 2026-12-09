@@ -34,6 +34,11 @@ class User(AbstractUser):
     last_name = models.CharField(max_length=150)
     bio = models.TextField(blank=True, null=True)
     bothday = models.DateField(blank=True, null=True)
+    is_restaurant_owner = models.BooleanField(
+        default=False,
+        verbose_name="Restoran egasi",
+        help_text="Faqat admin panel orqali ruxsat beriladi. Ruxsat berilgach foydalanuvchiga Restoranim bo'limi ochiladi.",
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name', 'last_name']

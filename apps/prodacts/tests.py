@@ -19,12 +19,14 @@ class ProdactsAPITestCase(APITestCase):
             first_name='Owner',
             last_name='User',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.other_user = User.objects.create_user(
             email='stranger@example.com',
             first_name='Other',
             last_name='User',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.rest_category = Category.objects.create(name='Milliy taomlar')
         self.restaurant_1 = Restaurant.objects.create(

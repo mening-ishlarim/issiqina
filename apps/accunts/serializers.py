@@ -43,9 +43,10 @@ class UserSerializer(serializers.ModelSerializer):
             'last_name',
             'bio',
             'bothday',
+            'is_restaurant_owner',
             'date_joined',
         )
-        read_only_fields = ('id', 'email', 'date_joined')
+        read_only_fields = ('id', 'email', 'is_restaurant_owner', 'date_joined')
 
 
 class RegisterSerializer(serializers.Serializer):

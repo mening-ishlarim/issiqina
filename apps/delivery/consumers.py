@@ -105,4 +105,10 @@ class RestaurantOrdersConsumer(_BaseEventConsumer):
         restaurant = Restaurant.objects.filter(pk=restaurant_id).first()
         if not restaurant:
             return False, ()
-        return bool(user.is_staff or restaurant.owner_id == user.id), ()
+        return bool(
+            user.is_staff
+            or (
+                getattr(user, 'is_restaurant_owner', False)
+                and restaurant.owner_id == user.id
+            )
+        ), ()

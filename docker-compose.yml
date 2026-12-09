@@ -29,6 +29,7 @@ services:
       DB_PORT: 5432
       REDIS_URL: redis://redis:6379/0
       SERVE_MEDIA: ${SERVE_MEDIA:-True}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     volumes:
       - media_data:/app/media
     ports:
@@ -41,6 +42,14 @@ services:
     command: >
       sh -c "uv run python manage.py migrate &&
              uv run daphne -b 0.0.0.0 -p 8000 core.asgi:application"
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - web
 
   celery:
     build: .

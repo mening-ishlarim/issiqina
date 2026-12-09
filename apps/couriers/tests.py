@@ -25,6 +25,7 @@ class CouriersAPITestCase(APITestCase):
             first_name='Rest',
             last_name='Owner',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.customer = User.objects.create_user(
             email='customer@example.com',
@@ -212,6 +213,8 @@ class CouriersAPITestCase(APITestCase):
         # Must pick courier nearest to the RESTAURANT, not the customer
         self.assertEqual(assigned['courier_id'], self.courier_near.id)
         self.assertEqual(assigned['stage'], DeliveryAssignment.Stage.RESERVED)
+        self.assertEqual(assigned['latitude'], '41.286000')
+        self.assertEqual(assigned['longitude'], '69.204000')
 
         # Near courier sees active delivery targeting the RESTAURANT first
         self._auth_as('near@example.com')

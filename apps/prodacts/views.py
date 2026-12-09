@@ -13,9 +13,15 @@ class _RestaurantScopedWriteMixin:
 
     def _check_restaurant_owner(self, restaurant):
         user = self.request.user
-        if not (user.is_staff or restaurant.owner_id == user.id):
+        if not (
+            user.is_staff
+            or (
+                getattr(user, 'is_restaurant_owner', False)
+                and restaurant.owner_id == user.id
+            )
+        ):
             raise PermissionDenied(
-                "Siz faqat o'zingizga tegishli restoran uchun mahsulot yoki kategoriya boshqara olasiz."
+                "Siz faqat admin ruxsat bergan o'zingizga tegishli restoran uchun mahsulot yoki kategoriya boshqara olasiz."
             )
 
     def perform_create(self, serializer):

@@ -7,9 +7,26 @@ from .models import EmailVerificationCode, User
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     ordering = ('email',)
-    list_display = ('id', 'email', 'first_name', 'last_name', 'is_staff', 'is_active')
-    list_filter = ('is_staff', 'is_superuser', 'is_active')
+    list_display = (
+        'id',
+        'email',
+        'first_name',
+        'last_name',
+        'is_restaurant_owner',
+        'is_staff',
+        'is_active',
+    )
+    list_filter = ('is_restaurant_owner', 'is_staff', 'is_superuser', 'is_active')
     search_fields = ('email', 'first_name', 'last_name')
+    actions = ('grant_restaurant_owner', 'revoke_restaurant_owner')
+
+    @admin.action(description="Tanlangan foydalanuvchilarga restoran qo'shish ruxsatini berish")
+    def grant_restaurant_owner(self, request, queryset):
+        queryset.update(is_restaurant_owner=True)
+
+    @admin.action(description="Tanlangan foydalanuvchilardan restoran qo'shish ruxsatini olish")
+    def revoke_restaurant_owner(self, request, queryset):
+        queryset.update(is_restaurant_owner=False)
 
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
@@ -19,6 +36,7 @@ class UserAdmin(BaseUserAdmin):
             {
                 'fields': (
                     'is_active',
+                    'is_restaurant_owner',
                     'is_staff',
                     'is_superuser',
                     'groups',
@@ -40,6 +58,7 @@ class UserAdmin(BaseUserAdmin):
                     'last_name',
                     'password1',
                     'password2',
+                    'is_restaurant_owner',
                     'is_staff',
                     'is_active',
                 ),

@@ -103,6 +103,7 @@ class OrderSerializer(serializers.ModelSerializer):
         if not assignment:
             return None
         courier = assignment.courier
+        include_coords = assignment.stage in ('reserved', 'picked_up')
         return {
             'assignment_id': assignment.id,
             'courier_id': courier.id,
@@ -111,6 +112,16 @@ class OrderSerializer(serializers.ModelSerializer):
             'vehicle_type': courier.vehicle_type,
             'stage': assignment.stage,
             'distance_km': assignment.distance_km,
+            'latitude': (
+                str(courier.latitude)
+                if include_coords and courier.latitude is not None
+                else None
+            ),
+            'longitude': (
+                str(courier.longitude)
+                if include_coords and courier.longitude is not None
+                else None
+            ),
         }
 
     def get_payment_url(self, obj) -> str:

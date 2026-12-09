@@ -19,6 +19,7 @@ class RestaurantsAPITestCase(APITestCase):
             first_name='Owner',
             last_name='User',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.regular_user = User.objects.create_user(
             email='customer@example.com',
@@ -372,3 +373,89 @@ class RestaurantsAPITestCase(APITestCase):
         rest_admin.delete_model(admin_req, self.restaurant)
         self.restaurant.refresh_from_db()
         self.assertTrue(self.restaurant.is_deleted)
+
+    def test_mine_action_returns_only_authenticated_owners_restaurants(self):
+        mine_url = reverse('restaurants:restaurant-mine')
+        self.assertEqual(self.client.get(mine_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        Restaurant.objects.create(
+            owner=self.regular_user,
+            name='Other Owner Cafe',
+            address='Toshkent, Yunusobod',
+            phone_number='+998905554433',
+        )
+        deleted_own = Restaurant.objects.create(
+            owner=self.owner,
+            name='Deleted Own Cafe',
+            address='Toshkent, Olmazor',
+            phone_number='+998905554422',
+            is_deleted=True,
+        )
+
+        self._auth_as('owner@example.com')
+        res = self.client.get(mine_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = [item['id'] for item in res.data['results']]
+        self.assertEqual(ids, [self.restaurant.id])
+        self.assertNotIn(deleted_own.id, ids)
+
+    def test_regular_user_cannot_create_or_manage_restaurants_until_admin_grants_permission(self):
+        mine_url = reverse('restaurants:restaurant-mine')
+        me_url = reverse('accunts:profile')
+
+        # Regular registered user cannot self-grant is_restaurant_owner via profile update
+        self._auth_as('customer@example.com')
+        me_patch = self.client.patch(
+            me_url,
+            {'first_name': 'Updated', 'is_restaurant_owner': True},
+            format='json',
+        )
+        self.assertEqual(me_patch.status_code, status.HTTP_200_OK)
+        self.assertFalse(me_patch.data['is_restaurant_owner'])
+        self.regular_user.refresh_from_db()
+        self.assertFalse(self.regular_user.is_restaurant_owner)
+
+        # Blocked from /mine/ and creating/managing restaurants
+        self.assertEqual(self.client.get(mine_url).status_code, status.HTTP_403_FORBIDDEN)
+        create_forbidden = self.client.post(
+            self.restaurant_list_url,
+            {
+                'name': 'Ruxsatsiz Kafe',
+                'address': 'Toshkent',
+                'phone_number': '+998901234500',
+            },
+            format='json',
+        )
+        self.assertEqual(create_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin grants permission via DB/Admin panel
+        self.regular_user.is_restaurant_owner = True
+        self.regular_user.save(update_fields=['is_restaurant_owner'])
+
+        me_after = self.client.get(me_url)
+        self.assertTrue(me_after.data['is_restaurant_owner'])
+        self.assertEqual(self.client.get(mine_url).status_code, status.HTTP_200_OK)
+
+        create_ok = self.client.post(
+            self.restaurant_list_url,
+            {
+                'name': 'Ruxsatli Kafe',
+                'address': 'Toshkent',
+                'phone_number': '+998901234500',
+            },
+            format='json',
+        )
+        self.assertEqual(create_ok.status_code, status.HTTP_201_CREATED)
+
+        # Admin revoking permission immediately blocks mutations and /mine/ again
+        self.regular_user.is_restaurant_owner = False
+        self.regular_user.save(update_fields=['is_restaurant_owner'])
+        self.assertEqual(self.client.get(mine_url).status_code, status.HTTP_403_FORBIDDEN)
+        detail_url = reverse(
+            'restaurants:restaurant-detail',
+            kwargs={'pk': create_ok.data['id']},
+        )
+        self.assertEqual(
+            self.client.patch(detail_url, {'name': 'Blocked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )

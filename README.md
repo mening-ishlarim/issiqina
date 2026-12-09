@@ -62,6 +62,28 @@ uv run celery -A core worker -l info
 docker compose up --build
 ```
 
+Docker Compose ishga tushirilgach, frontend `http://localhost:5173`, backend API va admin panel esa `http://localhost:8000` (hamda frontend Nginx proxy orqali `/api/`, `/uz/api/`, `/ws/`, `/media/` yo'nalishlarida) ishlaydi.
+
+## Frontend (`frontend/`)
+
+React + TypeScript + Vite web ilovasi `frontend/` papkasida joylashgan:
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Development rejimida `vite.config.ts` `/api`, `/uz/api`, `/ru/api`, `/en/api`, `/media` va `/ws` so'rovlarini ham `http://127.0.0.1:8000` ga proxy qiladi. Frontend tekshiruvlari:
+
+```bash
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```
+
 Production muhitda static fayllar WhiteNoise (`STATIC_URL=/static/`, `STATIC_ROOT=staticfiles/`) orqali uzatiladi, media fayllar esa `MEDIA_ROOT` (`/app/media`) volume'da saqlanadi (kengaytirilgan tizimlarda Nginx yoki S3 orqali uzatish tavsiya etiladi).
 
 ## Asosiy yo'nalishlar

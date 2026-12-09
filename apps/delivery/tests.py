@@ -28,6 +28,7 @@ class DeliveryAPITestCase(APITestCase):
             first_name='Rest',
             last_name='Owner',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.user = User.objects.create_user(
             email='customer@example.com',
@@ -483,6 +484,7 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
             first_name='WS',
             last_name='Owner',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.customer = User.objects.create_user(
             email='wscustomer@example.com',
@@ -901,6 +903,7 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
             first_name='Conc',
             last_name='Owner',
             password='StrongPassword123!',
+            is_restaurant_owner=True,
         )
         self.customer = User.objects.create_user(
             email='conccustomer@example.com',

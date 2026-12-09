@@ -161,6 +161,16 @@ def assign_waiting_order_to_courier(courier):
     if not waiting_orders:
         return None
 
+    taken_order_ids = set(
+        DeliveryAssignment.objects.filter(
+            order_id__in=[o.id for o in waiting_orders],
+            stage__in=ACTIVE_STAGES,
+        ).values_list('order_id', flat=True)
+    )
+    waiting_orders = [o for o in waiting_orders if o.id not in taken_order_ids]
+    if not waiting_orders:
+        return None
+
     chosen_order = waiting_orders[0]
     chosen_distance = None
     if locked_courier.latitude is not None and locked_courier.longitude is not None:
