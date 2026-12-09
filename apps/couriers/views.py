@@ -137,11 +137,25 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             'courier',
         )
 
-    def _get_locked_assignment(self, pk):
-        return get_object_or_404(
-            self.get_queryset().select_for_update(of=('self', 'order', 'courier')),
+    def _lock_order_assignment_courier(self, pk):
+        """Acquire row locks in strict global order: Order -> DeliveryAssignment -> Courier."""
+        ref = get_object_or_404(
+            DeliveryAssignment.objects.filter(courier__user=self.request.user)
+            .values('pk', 'order_id', 'courier_id'),
             pk=pk,
         )
+        locked_order = Order.objects.select_for_update().get(pk=ref['order_id'])
+        assignment = (
+            DeliveryAssignment.objects.select_for_update()
+            .filter(pk=ref['pk'], courier_id=ref['courier_id'])
+            .first()
+        )
+        if assignment is None:
+            raise NotFound("Buyurtma topilmadi.")
+        locked_courier = Courier.objects.select_for_update().get(pk=ref['courier_id'])
+        assignment.order = locked_order
+        assignment.courier = locked_courier
+        return assignment
 
     @action(detail=False, methods=['get'], url_path='active')
     def active(self, request):
@@ -175,7 +189,7 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def picked_up(self, request, pk=None):
         """Courier confirms 'zakazni oldim' at the restaurant; destination switches to customer."""
-        assignment = self._get_locked_assignment(pk)
+        assignment = self._lock_order_assignment_courier(pk)
         if assignment.stage != DeliveryAssignment.Stage.RESERVED:
             return Response(
                 {'detail': "Faqat bron qilingan buyurtmani olish mumkin."},
@@ -213,13 +227,13 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
                 },
             )
         )
-        return Response(self.get_serializer(assignment).data)
+        return Response(self.get_serializer(self.get_queryset().get(pk=assignment.pk)).data)
 
     @action(detail=True, methods=['post'], url_path='delivered')
     @transaction.atomic
     def delivered(self, request, pk=None):
         """Courier confirms delivery to customer and becomes available for waiting orders."""
-        assignment = self._get_locked_assignment(pk)
+        assignment = self._lock_order_assignment_courier(pk)
         if assignment.stage != DeliveryAssignment.Stage.PICKED_UP:
             return Response(
                 {'detail': "Avval restorandan buyurtmani oling ('picked-up')."},
@@ -251,13 +265,13 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             )
         )
         assign_waiting_order_to_courier(assignment.courier)
-        return Response(self.get_serializer(assignment).data)
+        return Response(self.get_serializer(self.get_queryset().get(pk=assignment.pk)).data)
 
     @action(detail=True, methods=['post'], url_path='reject')
     @transaction.atomic
     def reject(self, request, pk=None):
         """Reject a reserved order before pickup and re-reserve to the next nearest courier."""
-        assignment = self._get_locked_assignment(pk)
+        assignment = self._lock_order_assignment_courier(pk)
         if assignment.stage != DeliveryAssignment.Stage.RESERVED:
             return Response(
                 {'detail': "Faqat bron qilingan buyurtmani rad etish mumkin."},

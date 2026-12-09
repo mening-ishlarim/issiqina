@@ -317,3 +317,58 @@ class RestaurantsAPITestCase(APITestCase):
         paged_orders = self.client.get(f'{orders_url}?page_size=2&page=2')
         self.assertEqual(paged_orders.status_code, status.HTTP_200_OK)
         self.assertEqual(len(paged_orders.data['results']), 2)
+
+    def test_cannot_delete_restaurant_with_active_orders_via_api_and_admin(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.core.exceptions import PermissionDenied
+        from django.test import RequestFactory
+        from apps.delivery.models import Order
+        from .admin import RestaurantAdmin
+
+        active_order = Order.objects.create(
+            user=self.regular_user,
+            restaurant=self.restaurant,
+            address='Toshkent',
+            phone_number='+998901112233',
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+
+        # API delete blocked while active order exists
+        self._auth_as('owner@example.com')
+        detail_url = reverse(
+            'restaurants:restaurant-detail', kwargs={'pk': self.restaurant.id}
+        )
+        del_res = self.client.delete(detail_url)
+        self.assertEqual(del_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.restaurant.refresh_from_db()
+        self.assertFalse(self.restaurant.is_deleted)
+
+        # Admin delete blocked while active order exists
+        superuser = User.objects.create_superuser(
+            email='superadmin@example.com',
+            first_name='Super',
+            last_name='Admin',
+            password='StrongPassword123!',
+        )
+        rf = RequestFactory()
+        admin_req = rf.post('/admin/restaurants/restaurant/')
+        admin_req.user = superuser
+        rest_admin = RestaurantAdmin(Restaurant, AdminSite())
+        self.assertFalse(rest_admin.has_delete_permission(admin_req, self.restaurant))
+        with self.assertRaises(PermissionDenied):
+            rest_admin.delete_model(admin_req, self.restaurant)
+        with self.assertRaises(PermissionDenied):
+            rest_admin.delete_queryset(
+                admin_req, Restaurant.objects.filter(pk=self.restaurant.pk)
+            )
+        self.restaurant.refresh_from_db()
+        self.assertFalse(self.restaurant.is_deleted)
+
+        # Once order is delivered, restaurant can be soft-deleted
+        active_order.status = Order.Status.DELIVERED
+        active_order.save(update_fields=['status'])
+        self.assertTrue(rest_admin.has_delete_permission(admin_req, self.restaurant))
+        rest_admin.delete_model(admin_req, self.restaurant)
+        self.restaurant.refresh_from_db()
+        self.assertTrue(self.restaurant.is_deleted)

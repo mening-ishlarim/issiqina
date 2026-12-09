@@ -391,6 +391,89 @@ class DeliveryAPITestCase(APITestCase):
             self.assertEqual(too_far.status_code, status.HTTP_400_BAD_REQUEST)
             self.assertIn('address', too_far.data)
 
+    def test_cannot_pay_unpaid_order_for_deleted_restaurant(self):
+        self._auth_as('customer@example.com')
+        create_res = self.client.post(
+            self.orders_url,
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product_1.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        pay_url = create_res.data['payment_url']
+        order_id = create_res.data['id']
+
+        self.restaurant.is_deleted = True
+        self.restaurant.save(update_fields=['is_deleted'])
+
+        pay_res = self.client.post(
+            pay_url,
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        self.assertEqual(pay_res.status_code, status.HTTP_400_BAD_REQUEST)
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.UNPAID)
+
+    def test_customer_cannot_cancel_confirmed_or_preparing_order(self):
+        self._auth_as('customer@example.com')
+        create_res = self.client.post(
+            self.orders_url,
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product_1.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        order_id = create_res.data['id']
+        self.assertEqual(
+            self.client.post(
+                create_res.data['payment_url'],
+                {'card_number': '8600 1234 5678 9012'},
+                format='json',
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+        # Restaurant confirms -> customer can no longer cancel
+        self._auth_as('restowner@example.com')
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'restaurants:restaurant-confirm-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self._auth_as('customer@example.com')
+        cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
+        self.assertEqual(self.client.post(cancel_url).status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Restaurant starts preparing -> customer still cannot cancel
+        self._auth_as('restowner@example.com')
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'restaurants:restaurant-preparing-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self._auth_as('customer@example.com')
+        self.assertEqual(self.client.post(cancel_url).status_code, status.HTTP_400_BAD_REQUEST)
+
 
 class DeliveryWebSocketTestCase(APITransactionTestCase):
     def setUp(self):
@@ -773,6 +856,41 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
 
         async_to_sync(_run_disapprove_ws)()
 
+    def test_websocket_subprotocol_auth_echoes_accepted_subprotocol(self):
+        cust_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'wscustomer@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        order_res = self.client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        order_id = order_res.data['id']
+
+        async def _run_subprotocol():
+            ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/',
+                subprotocols=['bearer', cust_token],
+            )
+            connected, accepted_subprotocol = await ws.connect()
+            await ws.disconnect()
+            return connected, accepted_subprotocol
+
+        connected, accepted_subprotocol = async_to_sync(_run_subprotocol)()
+        self.assertTrue(connected)
+        self.assertEqual(accepted_subprotocol, cust_token)
+
 
 class DeliveryConcurrencyTestCase(APITransactionTestCase):
     def setUp(self):
@@ -788,6 +906,13 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
             first_name='Conc',
             last_name='Customer',
             password='StrongPassword123!',
+        )
+        self.staff = User.objects.create_user(
+            email='concstaff@example.com',
+            first_name='Conc',
+            last_name='Staff',
+            password='StrongPassword123!',
+            is_staff=True,
         )
         self.courier_user = User.objects.create_user(
             email='conccourier@example.com',
@@ -825,7 +950,7 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
             format='json',
         ).data['access']
 
-    def _create_paid_preparing_order(self, cust_token, owner_token):
+    def _create_paid_order(self, cust_token, owner_token, move_to_preparing=True):
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
         create_res = client.post(
@@ -848,29 +973,31 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
         order_id = pay_res.data['order']['id']
         assignment_id = pay_res.data['order']['assigned_courier']['assignment_id']
 
-        owner_client = APIClient()
-        owner_client.credentials(HTTP_AUTHORIZATION=f'Bearer {owner_token}')
-        owner_client.post(
-            reverse(
-                'restaurants:restaurant-confirm-order',
-                kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+        if move_to_preparing:
+            owner_client = APIClient()
+            owner_client.credentials(HTTP_AUTHORIZATION=f'Bearer {owner_token}')
+            owner_client.post(
+                reverse(
+                    'restaurants:restaurant-confirm-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
             )
-        )
-        owner_client.post(
-            reverse(
-                'restaurants:restaurant-preparing-order',
-                kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+            owner_client.post(
+                reverse(
+                    'restaurants:restaurant-preparing-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
             )
-        )
         return order_id, assignment_id
 
     def test_concurrent_cancel_and_pickup_is_race_safe(self):
         cust_token = self._token('conccustomer@example.com')
         owner_token = self._token('concowner@example.com')
+        staff_token = self._token('concstaff@example.com')
         courier_token = self._token('conccourier@example.com')
 
-        order_id, assignment_id = self._create_paid_preparing_order(
-            cust_token, owner_token
+        order_id, assignment_id = self._create_paid_order(
+            cust_token, owner_token, move_to_preparing=True
         )
         cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
         pickup_url = reverse(
@@ -890,7 +1017,7 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
                 connections.close_all()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            f_cancel = pool.submit(_hit, cust_token, cancel_url)
+            f_cancel = pool.submit(_hit, staff_token, cancel_url)
             f_pickup = pool.submit(_hit, courier_token, pickup_url)
             cancel_status = f_cancel.result(timeout=10)
             pickup_status = f_pickup.result(timeout=10)
@@ -915,7 +1042,9 @@ class DeliveryConcurrencyTestCase(APITransactionTestCase):
     def test_concurrent_double_cancel_sets_refunded_once(self):
         cust_token = self._token('conccustomer@example.com')
         owner_token = self._token('concowner@example.com')
-        order_id, _ = self._create_paid_preparing_order(cust_token, owner_token)
+        order_id, _ = self._create_paid_order(
+            cust_token, owner_token, move_to_preparing=False
+        )
         cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
 
         barrier = threading.Barrier(2)

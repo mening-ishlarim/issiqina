@@ -45,6 +45,28 @@ class Restaurant(BaseModel):
     is_deleted = models.BooleanField(default=False, db_index=True)
     deleted_at = models.DateTimeField(blank=True, null=True)
 
+    ACTIVE_ORDER_STATUSES = ('pending', 'confirmed', 'preparing', 'on_the_way')
+
+    def has_active_orders(self):
+        return self.orders.filter(status__in=self.ACTIVE_ORDER_STATUSES).exists()
+
+    def soft_delete(self):
+        """Soft-delete restaurant along with its products and categories."""
+        now = timezone.now()
+        self.is_deleted = True
+        self.deleted_at = now
+        self.is_open = False
+        self.save(update_fields=['is_deleted', 'deleted_at', 'is_open'])
+        self.products.filter(is_deleted=False).update(
+            is_deleted=True,
+            deleted_at=now,
+            is_available=False,
+        )
+        self.product_categories.filter(is_deleted=False).update(
+            is_deleted=True,
+            deleted_at=now,
+        )
+
     @property
     def is_currently_open(self):
         if not self.is_open:

@@ -1,9 +1,8 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.base.permissions import IsAdminOrReadOnly, IsAdminOrRestaurantOwner
@@ -44,20 +43,12 @@ class RestaurantViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance):
-        now = timezone.now()
-        instance.is_deleted = True
-        instance.deleted_at = now
-        instance.is_open = False
-        instance.save(update_fields=['is_deleted', 'deleted_at', 'is_open'])
-        instance.products.filter(is_deleted=False).update(
-            is_deleted=True,
-            deleted_at=now,
-            is_available=False,
-        )
-        instance.product_categories.filter(is_deleted=False).update(
-            is_deleted=True,
-            deleted_at=now,
-        )
+        locked = Restaurant.objects.select_for_update().get(pk=instance.pk)
+        if locked.has_active_orders():
+            raise ValidationError(
+                {'detail': "Faol buyurtmalari bor restoranni o'chirib bo'lmaydi."}
+            )
+        locked.soft_delete()
 
     def _ensure_restaurant_manager(self, request, restaurant):
         if not (request.user.is_staff or restaurant.owner_id == request.user.id):

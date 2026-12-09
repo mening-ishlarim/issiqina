@@ -261,3 +261,29 @@ class ProdactsAPITestCase(APITestCase):
         self.assertFalse(self.product.is_available)
         self.assertEqual(self.client.get(detail_url).status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
+
+    def test_cannot_create_product_or_category_for_deleted_restaurant(self):
+        self._auth_as('owner@example.com')
+        self.restaurant_1.is_deleted = True
+        self.restaurant_1.save(update_fields=['is_deleted'])
+
+        prod_res = self.client.post(
+            self.product_list_url,
+            {
+                'name': 'New Pizza',
+                'price': '30000.00',
+                'restaurant': self.restaurant_1.id,
+            },
+            format='json',
+        )
+        self.assertEqual(prod_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        cat_res = self.client.post(
+            self.category_list_url,
+            {
+                'name': 'New Category',
+                'restaurant': self.restaurant_1.id,
+            },
+            format='json',
+        )
+        self.assertEqual(cat_res.status_code, status.HTTP_400_BAD_REQUEST)

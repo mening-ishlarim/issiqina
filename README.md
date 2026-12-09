@@ -52,7 +52,7 @@ uv run celery -A core worker -l info
 - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` — PostgreSQL ulanishi
 - `REDIS_URL` — Redis (Celery, Channels va Cache uchun; bo'sh bo'lsa in-memory fallback ishlaydi)
 - `MAX_DELIVERY_DISTANCE_KM` — restoran va mijoz orasidagi maksimal yetkazib berish masofasi (standart: `25`)
-- `DRF_NUM_PROXIES` — reverse proxy soni (`NUM_PROXIES`, standart: `1`)
+- `DRF_NUM_PROXIES` — reverse proxy soni (`NUM_PROXIES`, standart: `0` — bevosita `REMOTE_ADDR` ishlatiladi; faqat ishonchli reverse proxy (Nginx/ALB) ortida bo'lsa `1` qilib sozlang)
 - `SERVE_MEDIA` — Nginx/S3 ishlatilmaydigan muhitda `/media/` ni ilova orqali uzatish (`True`/`False`)
 - `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` — SMTP email sozlamalari
 

@@ -29,10 +29,12 @@ class JWTAuthMiddleware(BaseMiddleware):
         if auth_header.lower().startswith('bearer '):
             token = auth_header.split(' ', 1)[1].strip()
 
+        used_subprotocol = None
         if not token:
             for proto in scope.get('subprotocols', []):
                 if proto and proto.lower() != 'bearer':
                     token = proto.strip()
+                    used_subprotocol = proto
                     break
 
         if not token:
@@ -41,7 +43,10 @@ class JWTAuthMiddleware(BaseMiddleware):
                 token = query_params['token'][0]
 
         if token:
-            scope['user'] = await _get_user_from_token(token)
+            user = await _get_user_from_token(token)
+            scope['user'] = user
+            if used_subprotocol and user.is_authenticated:
+                scope['ws_subprotocol'] = used_subprotocol
         elif 'user' not in scope:
             scope['user'] = AnonymousUser()
 

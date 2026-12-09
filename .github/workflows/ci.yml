@@ -58,6 +58,13 @@ jobs:
           DEBUG: "False"
           SECRET_KEY: "ci-only-secret-key-with-at-least-50-unique-chars-9f8e7d6c5b4a"
           ALLOWED_HOSTS: "localhost,127.0.0.1"
+          EMAIL_BACKEND: "django.core.mail.backends.smtp.EmailBackend"
+          EMAIL_HOST: "smtp.example.com"
+          EMAIL_PORT: "587"
+          EMAIL_USE_TLS: "True"
+          EMAIL_HOST_USER: "ci-noreply@example.com"
+          EMAIL_HOST_PASSWORD: "ci-dummy-smtp-password"
+          DEFAULT_FROM_EMAIL: "ci-noreply@example.com"
         run: uv run python manage.py check --deploy --fail-level WARNING
 
       - name: Check for missing migrations

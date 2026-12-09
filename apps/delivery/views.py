@@ -78,10 +78,10 @@ class OrderViewSet(
     @transaction.atomic
     def pay(self, request, pk=None):
         """Return payment details for frontend (GET) or process demo card payment (POST)."""
-        order = get_object_or_404(
-            self.get_queryset().select_for_update(of=('self',)),
-            pk=pk,
-        )
+        qs = Order.objects.select_for_update()
+        if not request.user.is_staff:
+            qs = qs.filter(user=request.user)
+        order = get_object_or_404(qs, pk=pk)
         if order.user_id != request.user.id:
             raise PermissionDenied("Faqat buyurtma egasi to'lov qilishi mumkin.")
 
@@ -118,7 +118,10 @@ class OrderViewSet(
             {
                 'detail': "To'lov muvaffaqiyatli amalga oshirildi. Buyurtma restoranga yuborildi.",
                 'payment': PaymentSerializer(paid_payment).data,
-                'order': OrderSerializer(updated_order, context={'request': request}).data,
+                'order': OrderSerializer(
+                    self.get_queryset().get(pk=updated_order.pk),
+                    context={'request': request},
+                ).data,
             },
             status=status.HTTP_200_OK,
         )
@@ -126,20 +129,28 @@ class OrderViewSet(
     @action(detail=True, methods=['post'], url_path='cancel')
     @transaction.atomic
     def cancel(self, request, pk=None):
-        """Atomically cancel an order before pickup, refund paid orders, notify restaurant, and free courier."""
-        order = get_object_or_404(
-            self.get_queryset().select_for_update(of=('self',)),
-            pk=pk,
-        )
+        """Atomically cancel an order (Order -> Assignment -> Courier), refund paid orders, notify restaurant."""
+        qs = Order.objects.select_for_update()
+        if not request.user.is_staff:
+            qs = qs.filter(user=request.user)
+        order = get_object_or_404(qs, pk=pk)
         if not (order.user_id == request.user.id or request.user.is_staff):
             raise PermissionDenied("Siz ushbu buyurtmani bekor qila olmaysiz.")
 
-        if order.status not in (
-            Order.Status.AWAITING_PAYMENT,
-            Order.Status.PENDING,
-            Order.Status.CONFIRMED,
-            Order.Status.PREPARING,
-        ):
+        allowed_statuses = (
+            (
+                Order.Status.AWAITING_PAYMENT,
+                Order.Status.PENDING,
+                Order.Status.CONFIRMED,
+                Order.Status.PREPARING,
+            )
+            if request.user.is_staff
+            else (
+                Order.Status.AWAITING_PAYMENT,
+                Order.Status.PENDING,
+            )
+        )
+        if order.status not in allowed_statuses:
             return Response(
                 {'detail': "Buyurtmani hozirgi holatda bekor qilib bo'lmaydi."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -190,4 +201,9 @@ class OrderViewSet(
                 )
 
         transaction.on_commit(_notify)
-        return Response(OrderSerializer(order, context={'request': request}).data)
+        return Response(
+            OrderSerializer(
+                self.get_queryset().get(pk=order.pk),
+                context={'request': request},
+            ).data
+        )

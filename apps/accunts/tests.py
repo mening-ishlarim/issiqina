@@ -630,7 +630,7 @@ class ThrottlingSecurityTestCase(APITestCase):
         from django.conf import settings as django_settings
         from django.test import override_settings
 
-        self.assertEqual(django_settings.REST_FRAMEWORK['NUM_PROXIES'], 1)
+        self.assertEqual(django_settings.REST_FRAMEWORK['NUM_PROXIES'], 0)
 
         token_pair = self.client.post(
             self.token_url,
@@ -648,7 +648,40 @@ class ThrottlingSecurityTestCase(APITestCase):
         ):
             cache.clear()
 
-            # auth_login (5/min) — spoofed leftmost X-Forwarded-For IP cannot bypass NUM_PROXIES=1
+            # With NUM_PROXIES=0 default, X-Forwarded-For is ignored; REMOTE_ADDR limits apply
+            for i in range(5):
+                res = self.client.post(
+                    self.token_url,
+                    {'email': 'throttle@example.com', 'password': 'WrongPassword!'},
+                    format='json',
+                    REMOTE_ADDR='10.0.0.40',
+                    HTTP_X_FORWARDED_FOR=f'203.0.113.{i + 1}',
+                )
+                self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+            blocked_direct = self.client.post(
+                self.token_url,
+                {'email': 'throttle@example.com', 'password': 'WrongPassword!'},
+                format='json',
+                REMOTE_ADDR='10.0.0.40',
+                HTTP_X_FORWARDED_FOR='203.0.113.99',
+            )
+            self.assertEqual(blocked_direct.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        with override_settings(
+            CACHES={
+                'default': {
+                    'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                    'LOCATION': 'throttle-security-tests',
+                }
+            },
+            REST_FRAMEWORK={
+                **django_settings.REST_FRAMEWORK,
+                'NUM_PROXIES': 1,
+            },
+        ):
+            cache.clear()
+
+            # With NUM_PROXIES=1 behind a proxy, spoofed leftmost X-Forwarded-For IP cannot bypass limit
             for i in range(5):
                 res = self.client.post(
                     self.token_url,

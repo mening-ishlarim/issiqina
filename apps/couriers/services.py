@@ -216,19 +216,19 @@ def release_order_assignment(order):
     from apps.delivery.realtime import disconnect_order_courier
 
     active = (
-        DeliveryAssignment.objects.select_for_update(of=('self', 'courier'))
-        .select_related('courier')
+        DeliveryAssignment.objects.select_for_update()
         .filter(order=order, stage=DeliveryAssignment.Stage.RESERVED)
         .first()
     )
     if not active:
         return None
+    courier = Courier.objects.select_for_update().get(pk=active.courier_id)
     active.stage = DeliveryAssignment.Stage.CANCELLED
     active.save(update_fields=['stage'])
-    active.courier.is_busy = False
-    active.courier.save(update_fields=['is_busy'])
+    courier.is_busy = False
+    courier.save(update_fields=['is_busy'])
 
     order_id = active.order_id
-    courier_id = active.courier_id
+    courier_id = courier.id
     transaction.on_commit(lambda: disconnect_order_courier(order_id, courier_id))
     return active

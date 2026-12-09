@@ -244,7 +244,8 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
         'rest_framework.throttling.ScopedRateThrottle',
     ),
-    'NUM_PROXIES': int(os.environ.get('DRF_NUM_PROXIES', 1)),
+    # Default 0: trust REMOTE_ADDR directly. Set DRF_NUM_PROXIES=1 only behind a trusted reverse proxy.
+    'NUM_PROXIES': int(os.environ.get('DRF_NUM_PROXIES', 0)),
     'DEFAULT_THROTTLE_RATES': {
         'anon': os.environ.get('THROTTLE_ANON', '60/min'),
         'user': os.environ.get('THROTTLE_USER', '120/min'),

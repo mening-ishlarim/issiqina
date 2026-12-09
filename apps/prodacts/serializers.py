@@ -31,6 +31,13 @@ class ProductCategorySerializer(
             'name': {'required': False},
         }
 
+    def validate_restaurant(self, value):
+        if value.is_deleted:
+            raise serializers.ValidationError(
+                "O'chirilgan restoran uchun kategoriya yaratib bo'lmaydi."
+            )
+        return value
+
 
 class ProductSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSerializer):
     """Serializer for restaurant products with uz/ru/en translations."""
@@ -71,6 +78,13 @@ class ProductSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSerializ
             'name': {'required': False},
         }
 
+    def validate_restaurant(self, value):
+        if value.is_deleted:
+            raise serializers.ValidationError(
+                "O'chirilgan restoran uchun kategoriya yaratib bo'lmaydi."
+            )
+        return value
+
     def validate_price(self, value):
         if value <= 0:
             raise serializers.ValidationError("Narx 0 dan katta bo'lishi kerak.")
@@ -91,6 +105,14 @@ class ProductSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSerializ
             'category',
             getattr(self.instance, 'category', None),
         )
+        if restaurant and restaurant.is_deleted:
+            raise serializers.ValidationError(
+                {'restaurant': "O'chirilgan restoran uchun mahsulot qo'shib yoki tahrirlab bo'lmaydi."}
+            )
+        if category and category.is_deleted:
+            raise serializers.ValidationError(
+                {'category': "Tanlangan kategoriya o'chirilgan."}
+            )
         if category and restaurant and category.restaurant_id != restaurant.id:
             raise serializers.ValidationError(
                 {'category': "Tanlangan kategoriya ushbu restoranga tegishli emas."}

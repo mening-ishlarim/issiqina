@@ -32,7 +32,7 @@ class _BaseEventConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         for grp in self.extra_groups:
             await self.channel_layer.group_add(grp, self.channel_name)
-        await self.accept()
+        await self.accept(subprotocol=self.scope.get('ws_subprotocol'))
 
     async def disconnect(self, close_code):
         if self.group_name:

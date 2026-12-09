@@ -22,6 +22,8 @@ RUN uv sync --frozen --no-dev \
     && mkdir -p /app/media /app/staticfiles \
     && chown -R appuser:appuser /app
 
+ENV UV_NO_SYNC=1
+
 USER appuser
 
 EXPOSE 8000
