@@ -222,3 +222,42 @@ class ProdactsAPITestCase(APITestCase):
 
         del_res = self.client.delete(detail_url)
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_soft_delete_product_preserves_order_items(self):
+        from django.db.models import ProtectedError
+        from apps.delivery.models import Order, OrderItem
+
+        customer = User.objects.create_user(
+            email='prodorder@example.com',
+            first_name='Prod',
+            last_name='Order',
+            password='StrongPassword123!',
+        )
+        order = Order.objects.create(
+            user=customer,
+            restaurant=self.restaurant_1,
+            address='Toshkent',
+            phone_number='+998901112233',
+            status=Order.Status.DELIVERED,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        item = OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            quantity=2,
+            price=Decimal('45000.00'),
+        )
+
+        with self.assertRaises(ProtectedError):
+            self.product.delete()
+
+        self._auth_as('owner@example.com')
+        detail_url = reverse('prodacts:product-detail', kwargs={'pk': self.product.id})
+        del_res = self.client.delete(detail_url)
+        self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.is_deleted)
+        self.assertFalse(self.product.is_available)
+        self.assertEqual(self.client.get(detail_url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())

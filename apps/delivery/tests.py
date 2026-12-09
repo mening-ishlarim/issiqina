@@ -1,12 +1,17 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+import threading
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connections
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase, APITransactionTestCase
+from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 
+from apps.couriers.models import Courier, DeliveryAssignment
 from apps.prodacts.models import Product
 from apps.restaurants.models import Restaurant
 from core.asgi import application
@@ -40,12 +45,16 @@ class DeliveryAPITestCase(APITestCase):
             owner=self.owner,
             name='Osh Markazi',
             address='Toshkent, Chilonzor',
+            latitude=Decimal('41.285800'),
+            longitude=Decimal('69.203600'),
             phone_number='+998901234567',
         )
         self.other_restaurant = Restaurant.objects.create(
             owner=self.owner,
             name='Burger House',
             address='Toshkent, Yunusobod',
+            latitude=Decimal('41.360000'),
+            longitude=Decimal('69.290000'),
             phone_number='+998907654321',
         )
         self.product_1 = Product.objects.create(
@@ -92,6 +101,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent, Sergeli',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.product_1.id, 'quantity': 1}],
             },
@@ -117,6 +128,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [
                     {'product': self.product_1.id, 'quantity': 1},
@@ -135,6 +148,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.product_1.id, 'quantity': 1}],
             },
@@ -151,6 +166,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent, Mirzo Ulugbek',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'note': 'Tezroq olib keling',
                 'items': [
@@ -162,8 +179,8 @@ class DeliveryAPITestCase(APITestCase):
         )
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Decimal(create_res.data['subtotal_price']), Decimal('95000.00'))
-        self.assertEqual(Decimal(create_res.data['delivery_fee']), Decimal('5000.00'))
-        self.assertEqual(Decimal(create_res.data['total_price']), Decimal('100000.00'))
+        self.assertEqual(Decimal(create_res.data['delivery_fee']), Decimal('18900.00'))
+        self.assertEqual(Decimal(create_res.data['total_price']), Decimal('113900.00'))
         self.assertEqual(create_res.data['status'], Order.Status.AWAITING_PAYMENT)
         self.assertEqual(create_res.data['payment_status'], Order.PaymentStatus.UNPAID)
         order_id = create_res.data['id']
@@ -245,6 +262,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.product_1.id, 'quantity': 1}],
             },
@@ -279,6 +298,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.unavailable_product.id, 'quantity': 1}],
             },
@@ -291,6 +312,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.foreign_product.id, 'quantity': 1}],
             },
@@ -311,6 +334,8 @@ class DeliveryAPITestCase(APITestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.product_1.id, 'quantity': 1}],
             },
@@ -332,6 +357,39 @@ class DeliveryAPITestCase(APITestCase):
             format='json',
         )
         self.assertEqual(staff_pay_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_order_requires_coordinates_and_enforces_max_distance(self):
+        self._auth_as('customer@example.com')
+
+        missing_coords = self.client.post(
+            self.orders_url,
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product_1.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        self.assertEqual(missing_coords.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('latitude', missing_coords.data)
+        self.assertIn('longitude', missing_coords.data)
+
+        with override_settings(MAX_DELIVERY_DISTANCE_KM=10.0):
+            too_far = self.client.post(
+                self.orders_url,
+                {
+                    'restaurant': self.restaurant.id,
+                    'address': 'Samarqand',
+                    'latitude': '39.654200',
+                    'longitude': '66.959700',
+                    'phone_number': '+998901112233',
+                    'items': [{'product': self.product_1.id, 'quantity': 1}],
+                },
+                format='json',
+            )
+            self.assertEqual(too_far.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn('address', too_far.data)
 
 
 class DeliveryWebSocketTestCase(APITransactionTestCase):
@@ -379,6 +437,8 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
             {
                 'restaurant': self.restaurant.id,
                 'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
                 'phone_number': '+998901112233',
                 'items': [{'product': self.product.id, 'quantity': 1}],
             },
@@ -419,3 +479,263 @@ class DeliveryWebSocketTestCase(APITransactionTestCase):
         self.assertEqual(order_msg['data']['payment_status'], 'paid')
         self.assertEqual(rest_msg['event'], 'order_paid')
         self.assertEqual(rest_msg['data']['order_id'], order_id)
+
+    def test_cancel_paid_order_sets_refunded_frees_courier_and_notifies_restaurant(self):
+        courier_user = User.objects.create_user(
+            email='wscourier@example.com',
+            first_name='WS',
+            last_name='Courier',
+            password='StrongPassword123!',
+        )
+        courier = Courier.objects.create(
+            user=courier_user,
+            phone_number='+998905556677',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
+        )
+        cust_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'wscustomer@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+        owner_token = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': 'wsowner@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        order_res = self.client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        order_id = order_res.data['id']
+        pay_res = self.client.post(
+            order_res.data['payment_url'],
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        self.assertEqual(pay_res.status_code, status.HTTP_200_OK)
+
+        cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
+
+        async def _run_cancel_ws():
+            rest_ws = WebsocketCommunicator(
+                application,
+                f'/ws/restaurants/{self.restaurant.id}/orders/?token={owner_token}',
+            )
+            order_ws = WebsocketCommunicator(
+                application,
+                f'/ws/orders/{order_id}/?token={cust_token}',
+            )
+            self.assertTrue((await rest_ws.connect())[0])
+            self.assertTrue((await order_ws.connect())[0])
+
+            cancel_res = await sync_to_async(self.client.post)(cancel_url)
+            rest_msg = await rest_ws.receive_json_from()
+            order_msg = await order_ws.receive_json_from()
+            await rest_ws.disconnect()
+            await order_ws.disconnect()
+            return cancel_res, rest_msg, order_msg
+
+        cancel_res, rest_msg, order_msg = async_to_sync(_run_cancel_ws)()
+        self.assertEqual(cancel_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancel_res.data['status'], Order.Status.CANCELLED)
+        self.assertEqual(cancel_res.data['payment_status'], Order.PaymentStatus.REFUNDED)
+
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.REFUNDED)
+        self.assertEqual(order.payment.status, Payment.Status.REFUNDED)
+
+        courier.refresh_from_db()
+        self.assertFalse(courier.is_busy)
+        self.assertEqual(
+            DeliveryAssignment.objects.get(order=order, courier=courier).stage,
+            DeliveryAssignment.Stage.CANCELLED,
+        )
+
+        self.assertEqual(rest_msg['event'], 'order_cancelled')
+        self.assertEqual(rest_msg['data']['payment_status'], Order.PaymentStatus.REFUNDED)
+        self.assertEqual(order_msg['event'], 'order_status_updated')
+        self.assertEqual(order_msg['data']['status'], Order.Status.CANCELLED)
+        self.assertEqual(order_msg['data']['payment_status'], Order.PaymentStatus.REFUNDED)
+
+
+class DeliveryConcurrencyTestCase(APITransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_user(
+            email='concowner@example.com',
+            first_name='Conc',
+            last_name='Owner',
+            password='StrongPassword123!',
+        )
+        self.customer = User.objects.create_user(
+            email='conccustomer@example.com',
+            first_name='Conc',
+            last_name='Customer',
+            password='StrongPassword123!',
+        )
+        self.courier_user = User.objects.create_user(
+            email='conccourier@example.com',
+            first_name='Conc',
+            last_name='Courier',
+            password='StrongPassword123!',
+        )
+        self.courier = Courier.objects.create(
+            user=self.courier_user,
+            phone_number='+998907778899',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
+        )
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name='Conc Cafe',
+            address='Toshkent',
+            latitude=Decimal('41.285800'),
+            longitude=Decimal('69.203600'),
+            phone_number='+998901234567',
+        )
+        self.product = Product.objects.create(
+            name='Somsa',
+            price=Decimal('15000.00'),
+            restaurant=self.restaurant,
+        )
+
+    def _token(self, email):
+        return self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': email, 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+
+    def _create_paid_preparing_order(self, cust_token, owner_token):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+        create_res = client.post(
+            reverse('delivery:order-list'),
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'latitude': '41.311100',
+                'longitude': '69.279700',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        pay_res = client.post(
+            create_res.data['payment_url'],
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        order_id = pay_res.data['order']['id']
+        assignment_id = pay_res.data['order']['assigned_courier']['assignment_id']
+
+        owner_client = APIClient()
+        owner_client.credentials(HTTP_AUTHORIZATION=f'Bearer {owner_token}')
+        owner_client.post(
+            reverse(
+                'restaurants:restaurant-confirm-order',
+                kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+            )
+        )
+        owner_client.post(
+            reverse(
+                'restaurants:restaurant-preparing-order',
+                kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+            )
+        )
+        return order_id, assignment_id
+
+    def test_concurrent_cancel_and_pickup_is_race_safe(self):
+        cust_token = self._token('conccustomer@example.com')
+        owner_token = self._token('concowner@example.com')
+        courier_token = self._token('conccourier@example.com')
+
+        order_id, assignment_id = self._create_paid_preparing_order(
+            cust_token, owner_token
+        )
+        cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
+        pickup_url = reverse(
+            'couriers:delivery-picked-up', kwargs={'pk': assignment_id}
+        )
+
+        barrier = threading.Barrier(2)
+
+        def _hit(token, url):
+            connections.close_all()
+            try:
+                client = APIClient()
+                client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+                barrier.wait(timeout=5)
+                return client.post(url).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_cancel = pool.submit(_hit, cust_token, cancel_url)
+            f_pickup = pool.submit(_hit, courier_token, pickup_url)
+            cancel_status = f_cancel.result(timeout=10)
+            pickup_status = f_pickup.result(timeout=10)
+
+        self.assertCountEqual([cancel_status, pickup_status], [200, 400])
+
+        order = Order.objects.get(pk=order_id)
+        assignment = DeliveryAssignment.objects.get(pk=assignment_id)
+        self.courier.refresh_from_db()
+
+        if cancel_status == 200:
+            self.assertEqual(order.status, Order.Status.CANCELLED)
+            self.assertEqual(order.payment_status, Order.PaymentStatus.REFUNDED)
+            self.assertEqual(assignment.stage, DeliveryAssignment.Stage.CANCELLED)
+            self.assertFalse(self.courier.is_busy)
+        else:
+            self.assertEqual(order.status, Order.Status.ON_THE_WAY)
+            self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+            self.assertEqual(assignment.stage, DeliveryAssignment.Stage.PICKED_UP)
+            self.assertTrue(self.courier.is_busy)
+
+    def test_concurrent_double_cancel_sets_refunded_once(self):
+        cust_token = self._token('conccustomer@example.com')
+        owner_token = self._token('concowner@example.com')
+        order_id, _ = self._create_paid_preparing_order(cust_token, owner_token)
+        cancel_url = reverse('delivery:order-cancel', kwargs={'pk': order_id})
+
+        barrier = threading.Barrier(2)
+
+        def _cancel():
+            connections.close_all()
+            try:
+                client = APIClient()
+                client.credentials(HTTP_AUTHORIZATION=f'Bearer {cust_token}')
+                barrier.wait(timeout=5)
+                return client.post(cancel_url).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = [
+                f.result(timeout=10)
+                for f in (pool.submit(_cancel), pool.submit(_cancel))
+            ]
+
+        self.assertCountEqual(statuses, [200, 400])
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.REFUNDED)
+        self.assertEqual(order.payment.status, Payment.Status.REFUNDED)

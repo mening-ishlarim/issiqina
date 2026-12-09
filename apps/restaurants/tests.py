@@ -174,3 +174,49 @@ class RestaurantsAPITestCase(APITestCase):
             format='json',
         )
         self.assertEqual(bad_hours.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_soft_delete_restaurant_preserves_order_and_payment_history(self):
+        from django.db.models import ProtectedError
+        from apps.delivery.models import Order, OrderItem, Payment
+
+        product = Product.objects.get(restaurant=self.restaurant)
+        order = Order.objects.create(
+            user=self.regular_user,
+            restaurant=self.restaurant,
+            address='Toshkent',
+            phone_number='+998901112233',
+            status=Order.Status.DELIVERED,
+            payment_status=Order.PaymentStatus.PAID,
+            total_price=Decimal('50000.00'),
+        )
+        item = OrderItem.objects.create(
+            order=order,
+            product=product,
+            quantity=1,
+            price=Decimal('45000.00'),
+        )
+        payment = Payment.objects.create(
+            order=order,
+            amount=Decimal('50000.00'),
+            status=Payment.Status.PAID,
+        )
+
+        # Direct ORM hard delete is blocked by PROTECT
+        with self.assertRaises(ProtectedError):
+            self.restaurant.delete()
+
+        self._auth_as('owner@example.com')
+        detail_url = reverse(
+            'restaurants:restaurant-detail', kwargs={'pk': self.restaurant.id}
+        )
+        del_res = self.client.delete(detail_url)
+        self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.restaurant.refresh_from_db()
+        product.refresh_from_db()
+        self.assertTrue(self.restaurant.is_deleted)
+        self.assertTrue(product.is_deleted)
+        self.assertEqual(self.client.get(detail_url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Order.objects.filter(pk=order.pk).exists())
+        self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
+        self.assertTrue(Payment.objects.filter(pk=payment.pk).exists())

@@ -174,13 +174,14 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
                 {'detail': "Faqat bron qilingan buyurtmani olish mumkin."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if assignment.order.status not in (
-            Order.Status.PENDING,
-            Order.Status.CONFIRMED,
-            Order.Status.PREPARING,
-        ):
+        if assignment.order.status != Order.Status.PREPARING:
             return Response(
-                {'detail': "Buyurtma olish uchun mos holatda emas."},
+                {
+                    'detail': (
+                        "Buyurtmani faqat restoran tayyorlashni boshlagandan "
+                        "('preparing') keyin olish mumkin."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

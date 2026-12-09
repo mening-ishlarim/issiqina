@@ -1,4 +1,5 @@
 from datetime import date
+import uuid
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
@@ -357,9 +358,43 @@ class DeleteAccountConfirmSerializer(serializers.Serializer):
             mark_used=True,
         )
         with transaction.atomic():
+            from apps.couriers.models import Courier
+
             _blacklist_refresh_token(self.validated_data.get('refresh'))
             blacklist_all_user_tokens(user)
-            user.delete()
+
+            has_history = (
+                user.orders.exists()
+                or Courier.objects.filter(user=user).exists()
+            )
+            if has_history:
+                EmailVerificationCode.objects.filter(user=user, is_used=False).update(
+                    is_used=True
+                )
+                Courier.objects.filter(user=user).update(
+                    is_approved=False,
+                    is_available=False,
+                )
+                user.is_active = False
+                user.first_name = 'Deleted'
+                user.last_name = 'User'
+                user.bio = None
+                user.bothday = None
+                user.email = f"deleted_{user.pk}_{uuid.uuid4().hex[:8]}@deleted.local"
+                user.set_unusable_password()
+                user.save(
+                    update_fields=[
+                        'is_active',
+                        'first_name',
+                        'last_name',
+                        'bio',
+                        'bothday',
+                        'email',
+                        'password',
+                    ]
+                )
+            else:
+                user.delete()
 
 
 class EmailChangeNewEmailSerializer(serializers.Serializer):

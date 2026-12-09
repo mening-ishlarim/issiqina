@@ -7,7 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from .models import Order, Payment
-from .realtime import notify_order_update
+from .realtime import notify_order_update, notify_restaurant_order
 from .serializers import (
     DemoPaymentSerializer,
     OrderCreateSerializer,
@@ -126,7 +126,7 @@ class OrderViewSet(
     @action(detail=True, methods=['post'], url_path='cancel')
     @transaction.atomic
     def cancel(self, request, pk=None):
-        """Atomically cancel an unpaid or pending order and free any reserved courier."""
+        """Atomically cancel an order before pickup, refund paid orders, notify restaurant, and free courier."""
         order = get_object_or_404(
             self.get_queryset().select_for_update(of=('self',)),
             pk=pk,
@@ -134,25 +134,60 @@ class OrderViewSet(
         if not (order.user_id == request.user.id or request.user.is_staff):
             raise PermissionDenied("Siz ushbu buyurtmani bekor qila olmaysiz.")
 
-        if order.status not in (Order.Status.AWAITING_PAYMENT, Order.Status.PENDING):
+        if order.status not in (
+            Order.Status.AWAITING_PAYMENT,
+            Order.Status.PENDING,
+            Order.Status.CONFIRMED,
+            Order.Status.PREPARING,
+        ):
             return Response(
-                {'detail': "Faqat kutilayotgan buyurtmani bekor qilish mumkin."},
+                {'detail': "Buyurtmani hozirgi holatda bekor qilib bo'lmaydi."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        was_paid = order.payment_status == Order.PaymentStatus.PAID
         order.status = Order.Status.CANCELLED
-        order.save(update_fields=['status'])
+        update_fields = ['status']
+        if was_paid:
+            order.payment_status = Order.PaymentStatus.REFUNDED
+            update_fields.append('payment_status')
+        order.save(update_fields=update_fields)
+
+        if was_paid:
+            payment = Payment.objects.select_for_update().filter(order=order).first()
+            if payment and payment.status == Payment.Status.PAID:
+                payment.status = Payment.Status.REFUNDED
+                payment.save(update_fields=['status'])
 
         from apps.couriers.services import release_order_assignment
 
         release_order_assignment(order)
 
         order_id = order.id
+        restaurant_id = order.restaurant_id
         order_status = order.status
-        transaction.on_commit(
-            lambda: notify_order_update(
+        payment_status = order.payment_status
+
+        def _notify():
+            notify_order_update(
                 order_id,
                 'order_status_updated',
-                {'order_id': order_id, 'status': order_status},
+                {
+                    'order_id': order_id,
+                    'status': order_status,
+                    'payment_status': payment_status,
+                },
             )
-        )
+            if was_paid:
+                notify_restaurant_order(
+                    restaurant_id,
+                    'order_cancelled',
+                    {
+                        'order_id': order_id,
+                        'status': order_status,
+                        'payment_status': payment_status,
+                    },
+                )
+
+        transaction.on_commit(_notify)
         return Response(OrderSerializer(order, context={'request': request}).data)

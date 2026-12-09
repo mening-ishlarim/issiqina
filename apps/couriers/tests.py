@@ -1,14 +1,18 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+import threading
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connections
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 
 from apps.delivery.models import Order
 from apps.prodacts.models import Product
 from apps.restaurants.models import Restaurant
 from .models import Courier, DeliveryAssignment
+from .services import assign_nearest_courier
 
 User = get_user_model()
 
@@ -16,6 +20,12 @@ User = get_user_model()
 class CouriersAPITestCase(APITestCase):
     def setUp(self):
         cache.clear()
+        self.owner = User.objects.create_user(
+            email='restowner@example.com',
+            first_name='Rest',
+            last_name='Owner',
+            password='StrongPassword123!',
+        )
         self.customer = User.objects.create_user(
             email='customer@example.com',
             first_name='Sardor',
@@ -41,6 +51,7 @@ class CouriersAPITestCase(APITestCase):
             password='StrongPassword123!',
         )
 
+        # Near to restaurant (41.285800, 69.203600), even though far from customer
         self.courier_near = Courier.objects.create(
             user=self.courier_near_user,
             phone_number='+998901111111',
@@ -48,9 +59,10 @@ class CouriersAPITestCase(APITestCase):
             is_approved=True,
             is_available=True,
             is_busy=False,
-            latitude=Decimal('41.312000'),
-            longitude=Decimal('69.281000'),
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
         )
+        # Right next to customer (41.311100, 69.279700), but ~7km from restaurant
         self.courier_far = Courier.objects.create(
             user=self.courier_far_user,
             phone_number='+998902222222',
@@ -58,8 +70,8 @@ class CouriersAPITestCase(APITestCase):
             is_approved=True,
             is_available=True,
             is_busy=False,
-            latitude=Decimal('41.250000'),
-            longitude=Decimal('69.150000'),
+            latitude=Decimal('41.311100'),
+            longitude=Decimal('69.279700'),
         )
         self.courier_busy = Courier.objects.create(
             user=self.courier_busy_user,
@@ -68,11 +80,12 @@ class CouriersAPITestCase(APITestCase):
             is_approved=True,
             is_available=True,
             is_busy=True,
-            latitude=Decimal('41.311100'),
-            longitude=Decimal('69.279700'),
+            latitude=Decimal('41.285800'),
+            longitude=Decimal('69.203600'),
         )
 
         self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
             name='Osh Markazi',
             address='Toshkent, Chilonzor',
             latitude=Decimal('41.285800'),
@@ -155,10 +168,10 @@ class CouriersAPITestCase(APITestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
-        # Unapproved courier at exact customer location is skipped until admin approves
+        # Unapproved courier right at the restaurant is skipped until admin approves
         self.client.post(
             reverse('couriers:location'),
-            {'latitude': '41.311100', 'longitude': '69.279700'},
+            {'latitude': '41.285800', 'longitude': '69.203600'},
             format='json',
         )
         order_res = self._place_order()
@@ -193,8 +206,10 @@ class CouriersAPITestCase(APITestCase):
 
     def test_nearest_courier_reserved_and_two_stage_delivery(self):
         pay_res = self._place_order()
+        order_id = pay_res.data['order']['id']
         assigned = pay_res.data['order']['assigned_courier']
         self.assertIsNotNone(assigned)
+        # Must pick courier nearest to the RESTAURANT, not the customer
         self.assertEqual(assigned['courier_id'], self.courier_near.id)
         self.assertEqual(assigned['stage'], DeliveryAssignment.Stage.RESERVED)
 
@@ -207,11 +222,41 @@ class CouriersAPITestCase(APITestCase):
         self.assertIn('yandex.uz/maps', active_res.data['destination']['yandex_maps_url'])
         self.assertIn('google.com/maps', active_res.data['destination']['google_maps_url'])
         assignment_id = active_res.data['id']
+        pickup_url = reverse('couriers:delivery-picked-up', kwargs={'pk': assignment_id})
+
+        # Cannot pick up before restaurant starts preparing (status=PENDING)
+        early_pickup = self.client.post(pickup_url)
+        self.assertEqual(early_pickup.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Restaurant confirms -> still cannot pick up before 'preparing'
+        self._auth_as('restowner@example.com')
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'restaurants:restaurant-confirm-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self._auth_as('near@example.com')
+        self.assertEqual(self.client.post(pickup_url).status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Restaurant starts preparing -> courier can now pick up
+        self._auth_as('restowner@example.com')
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    'restaurants:restaurant-preparing-order',
+                    kwargs={'pk': self.restaurant.id, 'order_id': order_id},
+                )
+            ).status_code,
+            status.HTTP_200_OK,
+        )
 
         # Courier presses "zakazni oldim" -> order becomes on_the_way, target switches to CUSTOMER
-        pickup_res = self.client.post(
-            reverse('couriers:delivery-picked-up', kwargs={'pk': assignment_id})
-        )
+        self._auth_as('near@example.com')
+        pickup_res = self.client.post(pickup_url)
         self.assertEqual(pickup_res.status_code, status.HTTP_200_OK)
         self.assertEqual(pickup_res.data['stage'], DeliveryAssignment.Stage.PICKED_UP)
         self.assertEqual(pickup_res.data['order_status'], Order.Status.ON_THE_WAY)
@@ -286,3 +331,175 @@ class CouriersAPITestCase(APITestCase):
                 courier=self.courier_far,
                 stage=DeliveryAssignment.Stage.RESERVED,
             )
+
+
+class CouriersConcurrencyTestCase(APITransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_user(
+            email='ccowner@example.com',
+            first_name='CC',
+            last_name='Owner',
+            password='StrongPassword123!',
+        )
+        self.customer = User.objects.create_user(
+            email='cccustomer@example.com',
+            first_name='CC',
+            last_name='Customer',
+            password='StrongPassword123!',
+        )
+        self.courier_1_user = User.objects.create_user(
+            email='cc1@example.com',
+            first_name='Courier',
+            last_name='One',
+            password='StrongPassword123!',
+        )
+        self.courier_2_user = User.objects.create_user(
+            email='cc2@example.com',
+            first_name='Courier',
+            last_name='Two',
+            password='StrongPassword123!',
+        )
+        self.courier_1 = Courier.objects.create(
+            user=self.courier_1_user,
+            phone_number='+998901010101',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286000'),
+            longitude=Decimal('69.204000'),
+        )
+        self.courier_2 = Courier.objects.create(
+            user=self.courier_2_user,
+            phone_number='+998902020202',
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            latitude=Decimal('41.286100'),
+            longitude=Decimal('69.204100'),
+        )
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name='CC Cafe',
+            address='Toshkent',
+            latitude=Decimal('41.285800'),
+            longitude=Decimal('69.203600'),
+            phone_number='+998901234567',
+        )
+        self.product = Product.objects.create(
+            name='Lagman',
+            price=Decimal('30000.00'),
+            restaurant=self.restaurant,
+        )
+
+    def _token(self, email):
+        return self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': email, 'password': 'StrongPassword123!'},
+            format='json',
+        ).data['access']
+
+    def test_concurrent_claim_nearest_creates_single_active_assignment(self):
+        waiting_order = Order.objects.create(
+            user=self.customer,
+            restaurant=self.restaurant,
+            address='Toshkent',
+            latitude=Decimal('41.311100'),
+            longitude=Decimal('69.279700'),
+            phone_number='+998909998877',
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        t1 = self._token('cc1@example.com')
+        t2 = self._token('cc2@example.com')
+        claim_url = reverse('couriers:delivery-claim-nearest')
+        barrier = threading.Barrier(2)
+
+        def _claim(token):
+            connections.close_all()
+            try:
+                client = APIClient()
+                client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+                barrier.wait(timeout=5)
+                res = client.post(claim_url)
+                return res.status_code, res.data
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(_claim, t1)
+            f2 = pool.submit(_claim, t2)
+            res1 = f1.result(timeout=10)
+            res2 = f2.result(timeout=10)
+
+        self.assertEqual(res1[0], 200)
+        self.assertEqual(res2[0], 200)
+        claimed_ids = [
+            data.get('id')
+            for _, data in (res1, res2)
+            if data.get('order') == waiting_order.id
+        ]
+        self.assertEqual(len(claimed_ids), 1)
+        self.assertEqual(
+            DeliveryAssignment.objects.filter(
+                order=waiting_order,
+                stage__in=(
+                    DeliveryAssignment.Stage.RESERVED,
+                    DeliveryAssignment.Stage.PICKED_UP,
+                ),
+            ).count(),
+            1,
+        )
+
+    def test_concurrent_assign_nearest_assigns_single_courier_at_most_once(self):
+        self.courier_2.is_available = False
+        self.courier_2.save(update_fields=['is_available'])
+
+        order_1 = Order.objects.create(
+            user=self.customer,
+            restaurant=self.restaurant,
+            address='Toshkent 1',
+            latitude=Decimal('41.311100'),
+            longitude=Decimal('69.279700'),
+            phone_number='+998909998877',
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        order_2 = Order.objects.create(
+            user=self.customer,
+            restaurant=self.restaurant,
+            address='Toshkent 2',
+            latitude=Decimal('41.312000'),
+            longitude=Decimal('69.280000'),
+            phone_number='+998909998877',
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        barrier = threading.Barrier(2)
+
+        def _assign(order):
+            connections.close_all()
+            try:
+                barrier.wait(timeout=5)
+                return assign_nearest_courier(order)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(_assign, order_1)
+            f2 = pool.submit(_assign, order_2)
+            a1 = f1.result(timeout=10)
+            a2 = f2.result(timeout=10)
+
+        assigned = [a for a in (a1, a2) if a is not None]
+        self.assertEqual(len(assigned), 1)
+        self.assertEqual(
+            DeliveryAssignment.objects.filter(
+                courier=self.courier_1,
+                stage__in=(
+                    DeliveryAssignment.Stage.RESERVED,
+                    DeliveryAssignment.Stage.PICKED_UP,
+                ),
+            ).count(),
+            1,
+        )

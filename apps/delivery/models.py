@@ -22,15 +22,16 @@ class Order(BaseModel):
     class PaymentStatus(models.TextChoices):
         UNPAID = 'unpaid', "To'lanmagan"
         PAID = 'paid', "To'langan"
+        REFUNDED = 'refunded', "Qaytarilgan"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='orders',
     )
     restaurant = models.ForeignKey(
         Restaurant,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='orders',
     )
     address = models.CharField(max_length=255)
@@ -93,7 +94,7 @@ class OrderItem(BaseModel):
     )
     product = models.ForeignKey(
         Product,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='order_items',
     )
     quantity = models.PositiveIntegerField(default=1)
@@ -117,6 +118,7 @@ class Payment(BaseModel):
     class Status(models.TextChoices):
         PENDING = 'pending', 'Kutilmoqda'
         PAID = 'paid', "To'langan"
+        REFUNDED = 'refunded', "Qaytarilgan"
 
     class CardBrand(models.TextChoices):
         VISA = 'visa', 'Visa'

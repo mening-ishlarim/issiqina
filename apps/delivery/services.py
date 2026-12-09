@@ -64,10 +64,13 @@ def complete_demo_payment(payment, card_number, cvv=None):
     """Always succeed in demo mode, send paid order to restaurant, and reserve nearest courier."""
     locked_payment = (
         Payment.objects.select_for_update()
-        .select_related('order', 'order__restaurant')
         .get(pk=payment.pk)
     )
-    order = locked_payment.order
+    order = (
+        Order.objects.select_for_update(of=('self',))
+        .select_related('restaurant')
+        .get(pk=locked_payment.order_id)
+    )
 
     if locked_payment.status == Payment.Status.PAID:
         raise serializers.ValidationError(

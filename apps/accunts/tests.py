@@ -305,6 +305,60 @@ class AccountsAPITestCase(APITestCase):
         self.assertEqual(conf_res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
+    def test_delete_account_anonymizes_user_when_order_history_exists(self):
+        from apps.delivery.models import Order, Payment
+        from apps.restaurants.models import Restaurant
+
+        user = User.objects.create_user(
+            email='historyuser@example.com',
+            first_name='History',
+            last_name='User',
+            password='StrongPassword123!',
+        )
+        rest = Restaurant.objects.create(
+            name='History Rest',
+            address='Toshkent',
+            phone_number='+998901234567',
+        )
+        order = Order.objects.create(
+            user=user,
+            restaurant=rest,
+            address='Toshkent',
+            phone_number='+998901112233',
+            status=Order.Status.DELIVERED,
+            payment_status=Order.PaymentStatus.PAID,
+            total_price='50000.00',
+        )
+        payment = Payment.objects.create(
+            order=order,
+            amount='50000.00',
+            status=Payment.Status.PAID,
+        )
+
+        token_res = self.client.post(
+            self.token_url,
+            {'email': 'historyuser@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token_res.data['access']}"
+        )
+        self._post_commit(self.delete_request_url)
+        code = _extract_code(mail.outbox[-1])
+        conf_res = self.client.post(
+            self.delete_confirm_url,
+            {'code': code, 'refresh': token_res.data['refresh']},
+            format='json',
+        )
+        self.assertEqual(conf_res.status_code, status.HTTP_200_OK)
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        self.assertNotEqual(user.email, 'historyuser@example.com')
+        self.assertTrue(user.email.startswith(f'deleted_{user.pk}_'))
+        self.assertTrue(Order.objects.filter(pk=order.pk).exists())
+        self.assertTrue(Payment.objects.filter(pk=payment.pk).exists())
+
     def test_jwt_token_obtain_refresh_verify_and_profile(self):
         User.objects.create_user(
             email='test@example.com',

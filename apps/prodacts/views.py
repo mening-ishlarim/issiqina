@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 
@@ -8,7 +9,7 @@ from .serializers import ProductCategorySerializer, ProductSerializer
 
 
 class _RestaurantScopedWriteMixin:
-    """Ensure only the restaurant owner or staff can create or move categories/products."""
+    """Ensure only the restaurant owner or staff can create, move, or soft-delete items."""
 
     def _check_restaurant_owner(self, restaurant):
         user = self.request.user
@@ -31,22 +32,39 @@ class _RestaurantScopedWriteMixin:
 class ProductCategoryViewSet(_RestaurantScopedWriteMixin, viewsets.ModelViewSet):
     """CRUD viewset for restaurant product categories (public read, owner/admin write)."""
 
-    queryset = ProductCategory.objects.select_related('restaurant').order_by('id')
+    queryset = (
+        ProductCategory.objects.filter(is_deleted=False, restaurant__is_deleted=False)
+        .select_related('restaurant')
+        .order_by('id')
+    )
     serializer_class = ProductCategorySerializer
     permission_classes = [IsAdminOrRestaurantOwner]
     filterset_fields = ('restaurant',)
     search_fields = ('name',)
     ordering_fields = ('id', 'name', 'created_at')
 
+    def perform_destroy(self, instance):
+        instance.is_deleted = True
+        instance.deleted_at = timezone.now()
+        instance.save(update_fields=['is_deleted', 'deleted_at'])
+
 
 class ProductViewSet(_RestaurantScopedWriteMixin, viewsets.ModelViewSet):
     """CRUD viewset for products (public read, owner/admin write)."""
 
-    queryset = Product.objects.select_related('restaurant', 'category').order_by(
-        '-created_at', 'id'
+    queryset = (
+        Product.objects.filter(is_deleted=False, restaurant__is_deleted=False)
+        .select_related('restaurant', 'category')
+        .order_by('-created_at', 'id')
     )
     serializer_class = ProductSerializer
     permission_classes = [IsAdminOrRestaurantOwner]
     filterset_class = ProductFilter
     search_fields = ('name', 'description')
     ordering_fields = ('id', 'price', 'name', 'created_at')
+
+    def perform_destroy(self, instance):
+        instance.is_deleted = True
+        instance.deleted_at = timezone.now()
+        instance.is_available = False
+        instance.save(update_fields=['is_deleted', 'deleted_at', 'is_available'])

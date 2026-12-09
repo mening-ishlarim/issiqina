@@ -1,9 +1,11 @@
 from decimal import Decimal
+from django.conf import settings
 from django.db import transaction
 from django.urls import reverse
 from rest_framework import serializers
 
 from apps.base.serializers import validate_latitude, validate_longitude
+from apps.couriers.services import haversine_km
 from apps.prodacts.models import Product
 from .models import Order, OrderItem, Payment
 from .services import (
@@ -118,12 +120,14 @@ class OrderSerializer(serializers.ModelSerializer):
 class OrderItemInputSerializer(serializers.Serializer):
     """Input serializer for a single item when placing an order."""
 
-    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    product = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.filter(is_deleted=False)
+    )
     quantity = serializers.IntegerField(min_value=1)
 
 
 class OrderCreateSerializer(serializers.ModelSerializer):
-    """Serializer for placing a single-restaurant order (awaits demo payment before dispatch)."""
+    """Serializer for placing a single-restaurant order with required delivery coordinates."""
 
     items = OrderItemInputSerializer(many=True, write_only=True)
 
@@ -139,8 +143,16 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             'items',
         )
         extra_kwargs = {
-            'latitude': {'validators': [validate_latitude], 'required': False},
-            'longitude': {'validators': [validate_longitude], 'required': False},
+            'latitude': {
+                'validators': [validate_latitude],
+                'required': True,
+                'allow_null': False,
+            },
+            'longitude': {
+                'validators': [validate_longitude],
+                'required': True,
+                'allow_null': False,
+            },
         }
 
     def validate_items(self, value):
@@ -152,10 +164,30 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         restaurant = attrs['restaurant']
         items = attrs['items']
 
-        if not restaurant.is_currently_open:
+        if restaurant.is_deleted or not restaurant.is_currently_open:
             raise serializers.ValidationError(
                 {'restaurant': "Ushbu restoran hozirda yopiq."}
             )
+
+        if restaurant.latitude is not None and restaurant.longitude is not None:
+            distance_km = haversine_km(
+                restaurant.latitude,
+                restaurant.longitude,
+                attrs['latitude'],
+                attrs['longitude'],
+            )
+            if (
+                distance_km is not None
+                and distance_km > settings.MAX_DELIVERY_DISTANCE_KM
+            ):
+                raise serializers.ValidationError(
+                    {
+                        'address': (
+                            f"Yetkazib berish masofasi juda uzoq ({distance_km} km). "
+                            f"Maksimal ruxsat etilgan masofa: {settings.MAX_DELIVERY_DISTANCE_KM} km."
+                        )
+                    }
+                )
 
         restaurant_ids = {item['product'].restaurant_id for item in items}
         if len(restaurant_ids) > 1 or restaurant.id not in restaurant_ids:

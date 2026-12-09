@@ -10,6 +10,8 @@ class ProductCategory(BaseModel):
         on_delete=models.CASCADE,
         related_name='product_categories'
     )
+    is_deleted = models.BooleanField(default=False, db_index=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
 
     def __str__(self):
         return f"{self.restaurant.name} - {self.name}"
@@ -38,6 +40,8 @@ class Product(BaseModel):
         blank=True,
         related_name='products'
     )
+    is_deleted = models.BooleanField(default=False, db_index=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
 
     def __str__(self):
         return f"{self.name} ({self.restaurant.name})"

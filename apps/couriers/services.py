@@ -50,9 +50,10 @@ def build_map_urls(origin_lat, origin_lon, dest_lat, dest_lon):
 
 
 def _order_reference_coords(order):
-    if order.latitude is not None and order.longitude is not None:
-        return order.latitude, order.longitude
-    return order.restaurant.latitude, order.restaurant.longitude
+    """Select the restaurant's coordinates first because couriers travel to the restaurant."""
+    if order.restaurant.latitude is not None and order.restaurant.longitude is not None:
+        return order.restaurant.latitude, order.restaurant.longitude
+    return order.latitude, order.longitude
 
 
 @transaction.atomic

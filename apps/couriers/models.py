@@ -17,7 +17,7 @@ class Courier(BaseModel):
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='courier_profile',
     )
     phone_number = models.CharField(max_length=20)
@@ -59,12 +59,12 @@ class DeliveryAssignment(BaseModel):
 
     order = models.ForeignKey(
         Order,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='assignments',
     )
     courier = models.ForeignKey(
         Courier,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='deliveries',
     )
     stage = models.CharField(

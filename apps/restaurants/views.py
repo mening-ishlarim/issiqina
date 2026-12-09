@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -27,8 +28,10 @@ class CategoryViewSet(viewsets.ModelViewSet):
 class RestaurantViewSet(viewsets.ModelViewSet):
     """CRUD viewset for restaurants (public read, owner/admin write)."""
 
-    queryset = Restaurant.objects.select_related('category', 'owner').order_by(
-        '-created_at', 'id'
+    queryset = (
+        Restaurant.objects.filter(is_deleted=False)
+        .select_related('category', 'owner')
+        .order_by('-created_at', 'id')
     )
     serializer_class = RestaurantSerializer
     permission_classes = [IsAdminOrRestaurantOwner]
@@ -38,6 +41,23 @@ class RestaurantViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        now = timezone.now()
+        instance.is_deleted = True
+        instance.deleted_at = now
+        instance.is_open = False
+        instance.save(update_fields=['is_deleted', 'deleted_at', 'is_open'])
+        instance.products.filter(is_deleted=False).update(
+            is_deleted=True,
+            deleted_at=now,
+            is_available=False,
+        )
+        instance.product_categories.filter(is_deleted=False).update(
+            is_deleted=True,
+            deleted_at=now,
+        )
 
     def _ensure_restaurant_manager(self, request, restaurant):
         if not (request.user.is_staff or restaurant.owner_id == request.user.id):
@@ -57,8 +77,10 @@ class RestaurantViewSet(viewsets.ModelViewSet):
     def products(self, request, pk=None):
         """Return paginated products belonging to this restaurant."""
         restaurant = self.get_object()
-        products = restaurant.products.select_related('restaurant', 'category').order_by(
-            '-created_at', 'id'
+        products = (
+            restaurant.products.filter(is_deleted=False)
+            .select_related('restaurant', 'category')
+            .order_by('-created_at', 'id')
         )
         return self._paginated_response(products, ProductSerializer, request)
 
@@ -69,11 +91,16 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         permission_classes=[permissions.IsAuthenticated],
     )
     def orders(self, request, pk=None):
-        """Return paginated paid orders received by this restaurant (owner or admin only)."""
+        """Return paginated paid/refunded orders received by this restaurant (owner or admin only)."""
         restaurant = self.get_object()
         self._ensure_restaurant_manager(request, restaurant)
         paid_orders = (
-            restaurant.orders.filter(payment_status=Order.PaymentStatus.PAID)
+            restaurant.orders.filter(
+                payment_status__in=(
+                    Order.PaymentStatus.PAID,
+                    Order.PaymentStatus.REFUNDED,
+                )
+            )
             .select_related('user', 'restaurant', 'payment')
             .prefetch_related('items__product', 'assignments__courier__user')
         )

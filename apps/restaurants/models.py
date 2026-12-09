@@ -42,6 +42,8 @@ class Restaurant(BaseModel):
     is_open = models.BooleanField(default=True)
     open_time = models.TimeField(blank=True, null=True)
     close_time = models.TimeField(blank=True, null=True)
+    is_deleted = models.BooleanField(default=False, db_index=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
 
     @property
     def is_currently_open(self):

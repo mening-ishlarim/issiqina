@@ -300,6 +300,9 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 
+# Delivery business rules
+MAX_DELIVERY_DISTANCE_KM = float(os.environ.get('MAX_DELIVERY_DISTANCE_KM', 25.0))
+
 # Logging
 LOGGING = {
     'version': 1,
