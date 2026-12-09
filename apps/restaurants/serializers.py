@@ -84,3 +84,13 @@ class RestaurantSerializer(TranslatedFieldsRequiredMixin, serializers.ModelSeria
             'latitude': {'validators': [validate_latitude]},
             'longitude': {'validators': [validate_longitude]},
         }
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        open_time = attrs.get('open_time', getattr(self.instance, 'open_time', None))
+        close_time = attrs.get('close_time', getattr(self.instance, 'close_time', None))
+        if (open_time is None) != (close_time is None):
+            raise serializers.ValidationError(
+                {'open_time': "open_time va close_time ikkalasi birga kiritilishi kerak."}
+            )
+        return attrs

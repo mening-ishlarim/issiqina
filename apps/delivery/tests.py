@@ -2,6 +2,7 @@ from decimal import Decimal
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase, APITransactionTestCase
@@ -16,6 +17,7 @@ User = get_user_model()
 
 class DeliveryAPITestCase(APITestCase):
     def setUp(self):
+        cache.clear()
         self.owner = User.objects.create_user(
             email='restowner@example.com',
             first_name='Rest',
@@ -179,7 +181,7 @@ class DeliveryAPITestCase(APITestCase):
 
         # Restaurant owner sees 0 orders before payment
         self._auth_as('restowner@example.com')
-        self.assertEqual(len(self.client.get(rest_orders_url).data), 0)
+        self.assertEqual(len(self.client.get(rest_orders_url).data['results']), 0)
 
         # Customer pays with Visa (without CVV -> 400, with CVV -> 200)
         self._auth_as('customer@example.com')
@@ -204,8 +206,9 @@ class DeliveryAPITestCase(APITestCase):
         # Restaurant owner sees paid order and confirms -> preparing
         self._auth_as('restowner@example.com')
         rest_orders = self.client.get(rest_orders_url)
-        self.assertEqual(len(rest_orders.data), 1)
-        self.assertEqual(rest_orders.data[0]['id'], order_id)
+        self.assertEqual(len(rest_orders.data['results']), 1)
+        self.assertEqual(rest_orders.data['results'][0]['id'], order_id)
+        self.assertNotIn('token', rest_orders.data['results'][0]['payment'])
 
         confirm_res = self.client.post(
             reverse(
@@ -295,9 +298,45 @@ class DeliveryAPITestCase(APITestCase):
         )
         self.assertEqual(res_foreign.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_invalid_jwt_returns_401_without_register_redirect_and_staff_cannot_pay_other_order(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer invalid.jwt.token')
+        bad_token_res = self.client.get(self.orders_url)
+        self.assertEqual(bad_token_res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('register_url', bad_token_res.data)
+
+        # Customer creates order, staff user tries to pay for it -> 403 Forbidden
+        self._auth_as('customer@example.com')
+        create_res = self.client.post(
+            self.orders_url,
+            {
+                'restaurant': self.restaurant.id,
+                'address': 'Toshkent',
+                'phone_number': '+998901112233',
+                'items': [{'product': self.product_1.id, 'quantity': 1}],
+            },
+            format='json',
+        )
+        pay_url = create_res.data['payment_url']
+
+        User.objects.create_user(
+            email='staff@example.com',
+            first_name='Staff',
+            last_name='User',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        self._auth_as('staff@example.com')
+        staff_pay_res = self.client.post(
+            pay_url,
+            {'card_number': '8600 1234 5678 9012'},
+            format='json',
+        )
+        self.assertEqual(staff_pay_res.status_code, status.HTTP_403_FORBIDDEN)
+
 
 class DeliveryWebSocketTestCase(APITransactionTestCase):
     def setUp(self):
+        cache.clear()
         self.owner = User.objects.create_user(
             email='wsowner@example.com',
             first_name='WS',

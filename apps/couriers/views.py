@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -129,6 +130,12 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             'courier',
         )
 
+    def _get_locked_assignment(self, pk):
+        return get_object_or_404(
+            self.get_queryset().select_for_update(of=('self', 'order', 'courier')),
+            pk=pk,
+        )
+
     @action(detail=False, methods=['get'], url_path='active')
     def active(self, request):
         """Return the courier's currently active reserved or picked-up delivery."""
@@ -161,7 +168,7 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def picked_up(self, request, pk=None):
         """Courier confirms 'zakazni oldim' at the restaurant; destination switches to customer."""
-        assignment = self.get_queryset().select_for_update().get(pk=self.get_object().pk)
+        assignment = self._get_locked_assignment(pk)
         if assignment.stage != DeliveryAssignment.Stage.RESERVED:
             return Response(
                 {'detail': "Faqat bron qilingan buyurtmani olish mumkin."},
@@ -184,14 +191,19 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         assignment.order.status = Order.Status.ON_THE_WAY
         assignment.order.save(update_fields=['status'])
 
-        notify_order_update(
-            assignment.order_id,
-            'order_status_updated',
-            {
-                'order_id': assignment.order_id,
-                'status': assignment.order.status,
-                'assignment_stage': assignment.stage,
-            },
+        order_id = assignment.order_id
+        order_status = assignment.order.status
+        stage = assignment.stage
+        transaction.on_commit(
+            lambda: notify_order_update(
+                order_id,
+                'order_status_updated',
+                {
+                    'order_id': order_id,
+                    'status': order_status,
+                    'assignment_stage': stage,
+                },
+            )
         )
         return Response(self.get_serializer(assignment).data)
 
@@ -199,7 +211,7 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def delivered(self, request, pk=None):
         """Courier confirms delivery to customer and becomes available for waiting orders."""
-        assignment = self.get_queryset().select_for_update().get(pk=self.get_object().pk)
+        assignment = self._get_locked_assignment(pk)
         if assignment.stage != DeliveryAssignment.Stage.PICKED_UP:
             return Response(
                 {'detail': "Avval restorandan buyurtmani oling ('picked-up')."},
@@ -216,14 +228,19 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         assignment.courier.is_busy = False
         assignment.courier.save(update_fields=['is_busy'])
 
-        notify_order_update(
-            assignment.order_id,
-            'order_status_updated',
-            {
-                'order_id': assignment.order_id,
-                'status': assignment.order.status,
-                'assignment_stage': assignment.stage,
-            },
+        order_id = assignment.order_id
+        order_status = assignment.order.status
+        stage = assignment.stage
+        transaction.on_commit(
+            lambda: notify_order_update(
+                order_id,
+                'order_status_updated',
+                {
+                    'order_id': order_id,
+                    'status': order_status,
+                    'assignment_stage': stage,
+                },
+            )
         )
         assign_waiting_order_to_courier(assignment.courier)
         return Response(self.get_serializer(assignment).data)
@@ -232,7 +249,7 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def reject(self, request, pk=None):
         """Reject a reserved order before pickup and re-reserve to the next nearest courier."""
-        assignment = self.get_queryset().select_for_update().get(pk=self.get_object().pk)
+        assignment = self._get_locked_assignment(pk)
         if assignment.stage != DeliveryAssignment.Stage.RESERVED:
             return Response(
                 {'detail': "Faqat bron qilingan buyurtmani rad etish mumkin."},
@@ -256,15 +273,21 @@ class CourierDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             exclude_courier_ids=excluded_ids,
         )
         if reassigned:
-            notify_order_update(
-                assignment.order_id,
-                'order_status_updated',
-                {
-                    'order_id': assignment.order_id,
-                    'status': assignment.order.status,
-                    'courier_id': reassigned.courier_id,
-                    'assignment_stage': reassigned.stage,
-                },
+            order_id = assignment.order_id
+            order_status = assignment.order.status
+            courier_id = reassigned.courier_id
+            stage = reassigned.stage
+            transaction.on_commit(
+                lambda: notify_order_update(
+                    order_id,
+                    'order_status_updated',
+                    {
+                        'order_id': order_id,
+                        'status': order_status,
+                        'courier_id': courier_id,
+                        'assignment_stage': stage,
+                    },
+                )
             )
         return Response(
             {

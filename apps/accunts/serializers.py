@@ -8,7 +8,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import EmailVerificationCode
-from .services import get_verified_record, issue_verification_code, verify_code
+from .services import (
+    blacklist_all_user_tokens,
+    consume_verified_record,
+    get_verified_record,
+    issue_verification_code,
+    verify_code,
+)
 
 User = get_user_model()
 
@@ -99,7 +105,6 @@ class RegisterVerifySerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     code = serializers.CharField(min_length=6, max_length=6, required=True)
 
-    @transaction.atomic
     def save(self, **kwargs):
         email = User.objects.normalize_email(self.validated_data['email'])
         code = self.validated_data['code']
@@ -115,18 +120,23 @@ class RegisterVerifySerializer(serializers.Serializer):
             code=code,
             mark_used=True,
         )
-        payload = record.payload
-        bothday_raw = payload.get('bothday')
-        user = User(
-            email=email,
-            first_name=payload['first_name'],
-            last_name=payload['last_name'],
-            bio=payload.get('bio'),
-            bothday=date.fromisoformat(bothday_raw) if bothday_raw else None,
-            password=payload['password_hash'],
-        )
-        user.save()
-        return user
+        with transaction.atomic():
+            if User.objects.filter(email__iexact=email).exists():
+                raise serializers.ValidationError(
+                    {'email': "Ushbu email bilan foydalanuvchi allaqachon mavjud."}
+                )
+            payload = record.payload
+            bothday_raw = payload.get('bothday')
+            user = User(
+                email=email,
+                first_name=payload['first_name'],
+                last_name=payload['last_name'],
+                bio=payload.get('bio'),
+                bothday=date.fromisoformat(bothday_raw) if bothday_raw else None,
+                password=payload['password_hash'],
+            )
+            user.save()
+            return user
 
 
 class LoginSerializer(serializers.Serializer):
@@ -203,21 +213,18 @@ class LogoutSerializer(serializers.Serializer):
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
-    """Forgot-password step 1: send verification code to existing user's email."""
+    """Forgot-password step 1: send verification code if email belongs to an active user."""
 
     email = serializers.EmailField(required=True)
 
     def validate_email(self, value):
         normalized = User.objects.normalize_email(value)
-        user = User.objects.filter(email__iexact=normalized, is_active=True).first()
-        if not user:
-            raise serializers.ValidationError(
-                "Ushbu email bilan faol akkount topilmadi."
-            )
-        self.user = user
-        return user.email
+        self.user = User.objects.filter(email__iexact=normalized, is_active=True).first()
+        return normalized
 
     def save(self, **kwargs):
+        if not self.user:
+            return None
         return issue_verification_code(
             email=self.user.email,
             purpose=EmailVerificationCode.Purpose.PASSWORD_RESET_REQUEST,
@@ -273,11 +280,13 @@ class PasswordResetNewPasswordSerializer(serializers.Serializer):
         attrs['record'] = record
         return attrs
 
+    @transaction.atomic
     def save(self, **kwargs):
-        record = self.validated_data['record']
-        record.is_used = True
-        record.save(update_fields=['is_used'])
-
+        record = consume_verified_record(
+            email=self.validated_data['email'],
+            purpose=EmailVerificationCode.Purpose.PASSWORD_RESET_REQUEST,
+            token=self.validated_data['reset_token'],
+        )
         return issue_verification_code(
             email=record.user.email,
             purpose=EmailVerificationCode.Purpose.PASSWORD_RESET_CONFIRM,
@@ -292,7 +301,6 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     code = serializers.CharField(min_length=6, max_length=6, required=True)
 
-    @transaction.atomic
     def save(self, **kwargs):
         email = User.objects.normalize_email(self.validated_data['email'])
         record = verify_code(
@@ -301,10 +309,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             code=self.validated_data['code'],
             mark_used=True,
         )
-        user = record.user
-        user.password = record.payload['password_hash']
-        user.save(update_fields=['password'])
-        return user
+        with transaction.atomic():
+            user = record.user
+            user.password = record.payload['password_hash']
+            user.save(update_fields=['password'])
+            blacklist_all_user_tokens(user)
+            return user
 
 
 class DeleteAccountConfirmSerializer(serializers.Serializer):
@@ -313,9 +323,32 @@ class DeleteAccountConfirmSerializer(serializers.Serializer):
     code = serializers.CharField(min_length=6, max_length=6, required=True)
     refresh = serializers.CharField(required=False, allow_blank=False)
 
-    @transaction.atomic
     def save(self, **kwargs):
+        from apps.couriers.models import DeliveryAssignment
+        from apps.couriers.services import ACTIVE_STAGES
+        from apps.delivery.models import Order
+
         user = self.context['request'].user
+        if user.orders.filter(
+            status__in=(
+                Order.Status.AWAITING_PAYMENT,
+                Order.Status.PENDING,
+                Order.Status.CONFIRMED,
+                Order.Status.PREPARING,
+                Order.Status.ON_THE_WAY,
+            )
+        ).exists():
+            raise serializers.ValidationError(
+                {'detail': "Faol buyurtmangiz yakunlanmaguncha akkountni o'chirib bo'lmaydi."}
+            )
+        if DeliveryAssignment.objects.filter(
+            courier__user=user,
+            stage__in=ACTIVE_STAGES,
+        ).exists():
+            raise serializers.ValidationError(
+                {'detail': "Faol kuryer yetkazib berishingiz tugamaguncha akkountni o'chirib bo'lmaydi."}
+            )
+
         verify_code(
             email=user.email,
             purpose=EmailVerificationCode.Purpose.DELETE_ACCOUNT,
@@ -323,8 +356,10 @@ class DeleteAccountConfirmSerializer(serializers.Serializer):
             user=user,
             mark_used=True,
         )
-        _blacklist_refresh_token(self.validated_data.get('refresh'))
-        user.delete()
+        with transaction.atomic():
+            _blacklist_refresh_token(self.validated_data.get('refresh'))
+            blacklist_all_user_tokens(user)
+            user.delete()
 
 
 class EmailChangeNewEmailSerializer(serializers.Serializer):
@@ -369,7 +404,6 @@ class EmailChangeConfirmSerializer(serializers.Serializer):
     new_email = serializers.EmailField(required=True)
     code = serializers.CharField(min_length=6, max_length=6, required=True)
 
-    @transaction.atomic
     def save(self, **kwargs):
         user = self.context['request'].user
         new_email = User.objects.normalize_email(self.validated_data['new_email'])
@@ -380,10 +414,11 @@ class EmailChangeConfirmSerializer(serializers.Serializer):
             user=user,
             mark_used=True,
         )
-        if User.objects.exclude(pk=user.pk).filter(email__iexact=new_email).exists():
-            raise serializers.ValidationError(
-                {'new_email': "Ushbu email boshqa foydalanuvchi tomonidan band qilingan."}
-            )
-        user.email = new_email
-        user.save(update_fields=['email'])
-        return user
+        with transaction.atomic():
+            if User.objects.exclude(pk=user.pk).filter(email__iexact=new_email).exists():
+                raise serializers.ValidationError(
+                    {'new_email': "Ushbu email boshqa foydalanuvchi tomonidan band qilingan."}
+                )
+            user.email = new_email
+            user.save(update_fields=['email'])
+            return user

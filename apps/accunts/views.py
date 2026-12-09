@@ -1,4 +1,5 @@
 from django.contrib.auth import login, logout, update_session_auth_hash
+from django.db import transaction
 from django.urls import reverse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -6,6 +7,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import EmailVerificationCode
 from .serializers import (
@@ -23,7 +25,7 @@ from .serializers import (
     RegisterVerifySerializer,
     UserSerializer,
 )
-from .services import issue_verification_code
+from .services import blacklist_all_user_tokens, issue_verification_code
 
 
 def _get_tokens_for_user(user):
@@ -38,6 +40,12 @@ def _run_serializer(request, serializer_class):
     serializer = serializer_class(data=request.data, context={'request': request})
     serializer.is_valid(raise_exception=True)
     return serializer.save()
+
+
+class ThrottledTokenObtainPairView(TokenObtainPairView):
+    """JWT token obtain endpoint with login brute-force throttling."""
+
+    throttle_scope = 'auth_login'
 
 
 class RegisterView(APIView):
@@ -81,6 +89,7 @@ class RegisterVerifyView(APIView):
 
     permission_classes = [permissions.AllowAny]
     serializer_class = RegisterVerifySerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         user = _run_serializer(request, self.serializer_class)
@@ -99,6 +108,7 @@ class LoginView(APIView):
 
     permission_classes = [permissions.AllowAny]
     serializer_class = LoginSerializer
+    throttle_scope = 'auth_login'
 
     def post(self, request):
         serializer = self.serializer_class(
@@ -144,11 +154,12 @@ class ProfileView(generics.RetrieveUpdateAPIView):
 
 
 class ChangePasswordView(APIView):
-    """Change the authenticated user's password."""
+    """Change the authenticated user's password and invalidate prior refresh tokens."""
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ChangePasswordSerializer
 
+    @transaction.atomic
     def post(self, request):
         serializer = self.serializer_class(
             data=request.data,
@@ -157,27 +168,36 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         user = request.user
         user.set_password(serializer.validated_data['new_password'])
-        user.save()
+        user.save(update_fields=['password'])
+        blacklist_all_user_tokens(user)
         update_session_auth_hash(request, user)
         return Response(
-            {'detail': "Parol muvaffaqiyatli yangilandi."},
+            {
+                'detail': "Parol muvaffaqiyatli yangilandi.",
+                'tokens': _get_tokens_for_user(user),
+            },
             status=status.HTTP_200_OK,
         )
 
 
 class PasswordResetRequestView(APIView):
-    """Forgot-password step 1: send reset verification code to the user's email."""
+    """Forgot-password step 1: send reset verification code without leaking account existence."""
 
     permission_classes = [permissions.AllowAny]
     serializer_class = PasswordResetRequestSerializer
     throttle_scope = 'auth_email'
 
     def post(self, request):
-        record = _run_serializer(request, self.serializer_class)
+        serializer = self.serializer_class(
+            data=request.data,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(
             {
-                'detail': "Parolni tiklash kodi emailingizga yuborildi.",
-                'email': record.email,
+                'detail': "Agar ushbu email tizimda mavjud bo'lsa, parolni tiklash kodi yuborildi.",
+                'email': serializer.validated_data['email'],
                 'next_step_url': reverse('accunts:password-reset-verify'),
             },
             status=status.HTTP_200_OK,
@@ -189,6 +209,7 @@ class PasswordResetVerifyView(APIView):
 
     permission_classes = [permissions.AllowAny]
     serializer_class = PasswordResetVerifySerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         record = _run_serializer(request, self.serializer_class)
@@ -208,6 +229,7 @@ class PasswordResetNewPasswordView(APIView):
 
     permission_classes = [permissions.AllowAny]
     serializer_class = PasswordResetNewPasswordSerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         record = _run_serializer(request, self.serializer_class)
@@ -226,6 +248,7 @@ class PasswordResetConfirmView(APIView):
 
     permission_classes = [permissions.AllowAny]
     serializer_class = PasswordResetConfirmSerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         _run_serializer(request, self.serializer_class)
@@ -262,6 +285,7 @@ class DeleteAccountConfirmView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = DeleteAccountConfirmSerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         _run_serializer(request, self.serializer_class)
@@ -319,6 +343,7 @@ class EmailChangeConfirmView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = EmailChangeConfirmSerializer
+    throttle_scope = 'auth_verify'
 
     def post(self, request):
         user = _run_serializer(request, self.serializer_class)

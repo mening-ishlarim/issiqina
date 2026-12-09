@@ -21,7 +21,7 @@ Restoranlar, menyu katalogi, buyurtmalar, demo to'lov va kuryer yetkazib berish 
 uv sync
 ```
 
-2. `.env.example` dan nusxa olib, o'zgaruvchilarni to'ldirish:
+2. `.env.example` dan nusxa olib, o'zgaruvchilarni (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `SECRET_KEY`, `EMAIL_*`) to'ldirish:
 
 ```bash
 cp .env.example .env

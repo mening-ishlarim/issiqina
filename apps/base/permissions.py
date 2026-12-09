@@ -25,10 +25,8 @@ class IsAdminOrRestaurantOwner(permissions.BasePermission):
             return True
         if request.user.is_staff:
             return True
-        owner_id = getattr(obj, 'owner_id', None)
-        if owner_id is not None:
-            return owner_id == request.user.id
-        restaurant = getattr(obj, 'restaurant', None)
-        if restaurant is not None:
-            return restaurant.owner_id == request.user.id
+        if hasattr(obj, 'owner_id'):
+            return obj.owner_id == request.user.id
+        if hasattr(obj, 'restaurant'):
+            return obj.restaurant.owner_id == request.user.id
         return False

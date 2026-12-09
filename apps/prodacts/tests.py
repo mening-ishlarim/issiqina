@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -12,6 +13,7 @@ User = get_user_model()
 
 class ProdactsAPITestCase(APITestCase):
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(
             email='owner@example.com',
             first_name='Owner',
@@ -145,6 +147,40 @@ class ProdactsAPITestCase(APITestCase):
         detail_url = reverse('prodacts:product-detail', kwargs={'pk': self.product.id})
         patch_res = self.client.patch(detail_url, {'price': '1000.00'}, format='json')
         self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Owner of restaurant_1 cannot move their own product (or with foreign category) into restaurant_2
+        uncategorized = Product.objects.create(
+            name='Lavash',
+            price=Decimal('25000.00'),
+            restaurant=self.restaurant_1,
+        )
+        self._auth_as('owner@example.com')
+        move_res = self.client.patch(
+            reverse('prodacts:product-detail', kwargs={'pk': uncategorized.id}),
+            {'restaurant': self.restaurant_2.id, 'category': self.prod_cat_2.id},
+            format='json',
+        )
+        self.assertEqual(move_res.status_code, status.HTTP_403_FORBIDDEN)
+        uncategorized.refresh_from_db()
+        self.assertEqual(uncategorized.restaurant_id, self.restaurant_1.id)
+
+        # Owner of restaurant_1 cannot move their ProductCategory into restaurant_2
+        cat_move_res = self.client.patch(
+            reverse('prodacts:product-category-detail', kwargs={'pk': self.prod_cat_1.id}),
+            {'restaurant': self.restaurant_2.id},
+            format='json',
+        )
+        self.assertEqual(cat_move_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.prod_cat_1.refresh_from_db()
+        self.assertEqual(self.prod_cat_1.restaurant_id, self.restaurant_1.id)
+
+        # PATCH cannot blank out all translations of a required field
+        blank_res = self.client.patch(
+            detail_url,
+            {'name': '', 'name_uz': ''},
+            format='json',
+        )
+        self.assertEqual(blank_res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_authenticated_owner_crud_and_category_restaurant_validation(self):
         self._auth_as('owner@example.com')

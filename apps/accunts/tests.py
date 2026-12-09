@@ -1,9 +1,15 @@
 import re
+from concurrent.futures import ThreadPoolExecutor
+import threading
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.cache import cache
+from django.db import connections
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
+
+from .models import EmailVerificationCode
 
 User = get_user_model()
 
@@ -16,6 +22,7 @@ def _extract_code(email_message):
 
 class AccountsAPITestCase(APITestCase):
     def setUp(self):
+        cache.clear()
         self.register_url = reverse('accunts:register')
         self.register_verify_url = reverse('accunts:register-verify')
         self.login_url = reverse('accunts:login')
@@ -44,23 +51,38 @@ class AccountsAPITestCase(APITestCase):
             'password_confirm': 'StrongPassword123!',
         }
 
+    def _post_commit(self, url, data=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(url, data, format='json')
+
     def test_register_requires_email_verification_before_creating_user(self):
         # Step 1: submit registration form -> sends code, user NOT created yet
-        res = self.client.post(self.register_url, self.user_data, format='json')
+        res = self._post_commit(self.register_url, self.user_data)
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['test@example.com'])
         code = _extract_code(mail.outbox[0])
 
-        # Wrong code does not create user
-        bad_verify = self.client.post(
-            self.register_verify_url,
-            {'email': 'test@example.com', 'code': '000000'},
-            format='json',
-        )
-        self.assertEqual(bad_verify.status_code, status.HTTP_400_BAD_REQUEST)
+        # Code is stored hashed in DB, not plaintext
+        record = EmailVerificationCode.objects.get(email='test@example.com')
+        self.assertNotEqual(record.code, code)
+
+        # Wrong code does not create user; 5 failed attempts invalidate code
+        for _ in range(5):
+            bad_verify = self.client.post(
+                self.register_verify_url,
+                {'email': 'test@example.com', 'code': '000000'},
+                format='json',
+            )
+            self.assertEqual(bad_verify.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(User.objects.count(), 0)
+        record.refresh_from_db()
+        self.assertTrue(record.is_used)
+
+        # Re-issue a fresh code and verify
+        self._post_commit(self.register_url, self.user_data)
+        code = _extract_code(mail.outbox[-1])
 
         # Step 2: verify code -> creates user & returns JWT tokens
         verify_res = self.client.post(
@@ -97,11 +119,26 @@ class AccountsAPITestCase(APITestCase):
             password='OldPassword123!',
         )
 
+        # Non-existent email returns generic 200 OK without leaking or sending email
+        unknown_res = self.client.post(
+            self.pwd_reset_request_url,
+            {'email': 'nobody@example.com'},
+            format='json',
+        )
+        self.assertEqual(unknown_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Obtain JWT pair before reset so we can verify reset invalidates prior tokens
+        old_tokens = self.client.post(
+            self.token_url,
+            {'email': 'forgot@example.com', 'password': 'OldPassword123!'},
+            format='json',
+        ).data
+
         # Step 1: request password reset -> sends Code 1
-        req_res = self.client.post(
+        req_res = self._post_commit(
             self.pwd_reset_request_url,
             {'email': 'forgot@example.com'},
-            format='json',
         )
         self.assertEqual(req_res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 1)
@@ -118,7 +155,7 @@ class AccountsAPITestCase(APITestCase):
         self.assertEqual(ver_res.data['next_step_url'], self.pwd_reset_new_url)
 
         # Step 3: submit new password -> password not active yet, sends Code 2
-        new_res = self.client.post(
+        new_res = self._post_commit(
             self.pwd_reset_new_url,
             {
                 'email': 'forgot@example.com',
@@ -126,7 +163,6 @@ class AccountsAPITestCase(APITestCase):
                 'new_password': 'BrandNewPassword456!',
                 'new_password_confirm': 'BrandNewPassword456!',
             },
-            format='json',
         )
         self.assertEqual(new_res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 2)
@@ -135,7 +171,7 @@ class AccountsAPITestCase(APITestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password('OldPassword123!'))
 
-        # Step 4: confirm Code 2 -> new password becomes active
+        # Step 4: confirm Code 2 -> new password becomes active & prior refresh blacklisted
         conf_res = self.client.post(
             self.pwd_reset_confirm_url,
             {'email': 'forgot@example.com', 'code': code_2},
@@ -144,6 +180,15 @@ class AccountsAPITestCase(APITestCase):
         self.assertEqual(conf_res.status_code, status.HTTP_200_OK)
         user.refresh_from_db()
         self.assertTrue(user.check_password('BrandNewPassword456!'))
+
+        self.assertEqual(
+            self.client.post(
+                self.token_refresh_url,
+                {'refresh': old_tokens['refresh']},
+                format='json',
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
 
     def test_email_change_old_and_new_email_codes(self):
         user = User.objects.create_user(
@@ -162,16 +207,15 @@ class AccountsAPITestCase(APITestCase):
         )
 
         # Step 1: request email change -> code sent to OLD email
-        req_res = self.client.post(self.email_change_request_url)
+        req_res = self._post_commit(self.email_change_request_url)
         self.assertEqual(req_res.status_code, status.HTTP_200_OK)
         self.assertEqual(mail.outbox[-1].to, ['old@example.com'])
         old_code = _extract_code(mail.outbox[-1])
 
         # Step 2: verify old code + enter new email -> code sent to NEW email
-        new_res = self.client.post(
+        new_res = self._post_commit(
             self.email_change_new_url,
             {'code': old_code, 'new_email': 'new@example.com'},
-            format='json',
         )
         self.assertEqual(new_res.status_code, status.HTTP_200_OK)
         self.assertEqual(mail.outbox[-1].to, ['new@example.com'])
@@ -207,7 +251,7 @@ class AccountsAPITestCase(APITestCase):
         )
 
         # Step 1: request delete code
-        req_res = self.client.post(self.delete_request_url)
+        req_res = self._post_commit(self.delete_request_url)
         self.assertEqual(req_res.status_code, status.HTTP_200_OK)
         self.assertEqual(mail.outbox[-1].to, ['delete@example.com'])
         code = _extract_code(mail.outbox[-1])
@@ -220,6 +264,46 @@ class AccountsAPITestCase(APITestCase):
         )
         self.assertEqual(conf_res.status_code, status.HTTP_200_OK)
         self.assertFalse(User.objects.filter(pk=user.pk).exists())
+
+    def test_delete_account_blocked_while_active_order_exists(self):
+        from apps.delivery.models import Order
+        from apps.restaurants.models import Restaurant
+
+        user = User.objects.create_user(
+            email='activeorder@example.com',
+            first_name='Active',
+            last_name='Order',
+            password='StrongPassword123!',
+        )
+        rest = Restaurant.objects.create(
+            name='Test Rest',
+            address='Toshkent',
+            phone_number='+998901234567',
+        )
+        Order.objects.create(
+            user=user,
+            restaurant=rest,
+            address='Toshkent',
+            phone_number='+998901112233',
+            status=Order.Status.PENDING,
+        )
+        token_res = self.client.post(
+            self.token_url,
+            {'email': 'activeorder@example.com', 'password': 'StrongPassword123!'},
+            format='json',
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token_res.data['access']}"
+        )
+        self._post_commit(self.delete_request_url)
+        code = _extract_code(mail.outbox[-1])
+        conf_res = self.client.post(
+            self.delete_confirm_url,
+            {'code': code},
+            format='json',
+        )
+        self.assertEqual(conf_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
     def test_jwt_token_obtain_refresh_verify_and_profile(self):
         User.objects.create_user(
@@ -297,18 +381,30 @@ class AccountsAPITestCase(APITestCase):
         )
         self.assertEqual(pwd_res.status_code, status.HTTP_200_OK)
 
+        # Prior refresh token is blacklisted upon password change
+        self.assertEqual(
+            self.client.post(
+                self.token_refresh_url,
+                {'refresh': old_refresh},
+                format='json',
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        # Fresh refresh token returned after password change rotates and blacklists on logout
+        current_refresh = pwd_res.data['tokens']['refresh']
         refresh_res = self.client.post(
             self.token_refresh_url,
-            {'refresh': old_refresh},
+            {'refresh': current_refresh},
             format='json',
         )
         self.assertEqual(refresh_res.status_code, status.HTTP_200_OK)
         new_refresh = refresh_res.data['refresh']
-        self.assertNotEqual(new_refresh, old_refresh)
+        self.assertNotEqual(new_refresh, current_refresh)
 
         reused_res = self.client.post(
             self.token_refresh_url,
-            {'refresh': old_refresh},
+            {'refresh': current_refresh},
             format='json',
         )
         self.assertEqual(reused_res.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -354,3 +450,96 @@ class AccountsAPITestCase(APITestCase):
             format='json',
         )
         self.assertEqual(refresh_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class OTPConcurrencyTestCase(APITransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.register_url = reverse('accunts:register')
+        self.register_verify_url = reverse('accunts:register-verify')
+        self.pwd_reset_request_url = reverse('accunts:password-reset-request')
+        self.pwd_reset_verify_url = reverse('accunts:password-reset-verify')
+        self.pwd_reset_new_url = reverse('accunts:password-reset-new-password')
+
+    def test_concurrent_register_verify_allows_only_one_success(self):
+        res = self.client.post(
+            self.register_url,
+            {
+                'email': 'race@example.com',
+                'first_name': 'Race',
+                'last_name': 'User',
+                'password': 'StrongPassword123!',
+                'password_confirm': 'StrongPassword123!',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        code = _extract_code(mail.outbox[-1])
+
+        barrier = threading.Barrier(2)
+
+        def _verify():
+            connections.close_all()
+            client = APIClient()
+            barrier.wait(timeout=5)
+            try:
+                resp = client.post(
+                    self.register_verify_url,
+                    {'email': 'race@example.com', 'code': code},
+                    format='json',
+                )
+                return resp.status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = sorted(pool.map(lambda _: _verify(), range(2)))
+
+        self.assertEqual(statuses, [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST])
+        self.assertEqual(User.objects.filter(email='race@example.com').count(), 1)
+
+    def test_concurrent_reset_token_consume_allows_only_one_success(self):
+        User.objects.create_user(
+            email='race_reset@example.com',
+            first_name='Race',
+            last_name='Reset',
+            password='OldPassword123!',
+        )
+        self.client.post(
+            self.pwd_reset_request_url,
+            {'email': 'race_reset@example.com'},
+            format='json',
+        )
+        code = _extract_code(mail.outbox[-1])
+        ver_res = self.client.post(
+            self.pwd_reset_verify_url,
+            {'email': 'race_reset@example.com', 'code': code},
+            format='json',
+        )
+        reset_token = ver_res.data['reset_token']
+
+        barrier = threading.Barrier(2)
+
+        def _submit_new_password():
+            connections.close_all()
+            client = APIClient()
+            barrier.wait(timeout=5)
+            try:
+                resp = client.post(
+                    self.pwd_reset_new_url,
+                    {
+                        'email': 'race_reset@example.com',
+                        'reset_token': reset_token,
+                        'new_password': 'NewStrongPassword456!',
+                        'new_password_confirm': 'NewStrongPassword456!',
+                    },
+                    format='json',
+                )
+                return resp.status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = sorted(pool.map(lambda _: _submit_new_password(), range(2)))
+
+        self.assertEqual(statuses, [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])

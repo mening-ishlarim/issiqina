@@ -7,20 +7,28 @@ from .models import Product, ProductCategory
 from .serializers import ProductCategorySerializer, ProductSerializer
 
 
-class _RestaurantScopedCreateMixin:
-    """Ensure only the restaurant owner or staff can create categories/products for a restaurant."""
+class _RestaurantScopedWriteMixin:
+    """Ensure only the restaurant owner or staff can create or move categories/products."""
 
-    def perform_create(self, serializer):
-        restaurant = serializer.validated_data['restaurant']
+    def _check_restaurant_owner(self, restaurant):
         user = self.request.user
         if not (user.is_staff or restaurant.owner_id == user.id):
             raise PermissionDenied(
-                "Siz faqat o'zingizga tegishli restoran uchun mahsulot yoki kategoriya qo'sha olasiz."
+                "Siz faqat o'zingizga tegishli restoran uchun mahsulot yoki kategoriya boshqara olasiz."
             )
+
+    def perform_create(self, serializer):
+        self._check_restaurant_owner(serializer.validated_data['restaurant'])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        new_restaurant = serializer.validated_data.get('restaurant')
+        if new_restaurant is not None:
+            self._check_restaurant_owner(new_restaurant)
         serializer.save()
 
 
-class ProductCategoryViewSet(_RestaurantScopedCreateMixin, viewsets.ModelViewSet):
+class ProductCategoryViewSet(_RestaurantScopedWriteMixin, viewsets.ModelViewSet):
     """CRUD viewset for restaurant product categories (public read, owner/admin write)."""
 
     queryset = ProductCategory.objects.select_related('restaurant').order_by('id')
@@ -31,7 +39,7 @@ class ProductCategoryViewSet(_RestaurantScopedCreateMixin, viewsets.ModelViewSet
     ordering_fields = ('id', 'name', 'created_at')
 
 
-class ProductViewSet(_RestaurantScopedCreateMixin, viewsets.ModelViewSet):
+class ProductViewSet(_RestaurantScopedWriteMixin, viewsets.ModelViewSet):
     """CRUD viewset for products (public read, owner/admin write)."""
 
     queryset = Product.objects.select_related('restaurant', 'category').order_by(

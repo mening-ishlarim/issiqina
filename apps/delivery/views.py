@@ -1,10 +1,13 @@
-from django.shortcuts import redirect
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from rest_framework import exceptions, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from .models import Order, Payment
+from .realtime import notify_order_update
 from .serializers import (
     DemoPaymentSerializer,
     OrderCreateSerializer,
@@ -50,10 +53,7 @@ class OrderViewSet(
         return queryset
 
     def handle_exception(self, exc):
-        if isinstance(
-            exc,
-            (exceptions.NotAuthenticated, exceptions.AuthenticationFailed),
-        ):
+        if isinstance(exc, exceptions.NotAuthenticated):
             register_url = reverse('accunts:register')
             renderer = getattr(self.request, 'accepted_renderer', None)
             if renderer and renderer.format in ('api', 'html'):
@@ -67,19 +67,31 @@ class OrderViewSet(
                 status=status.HTTP_401_UNAUTHORIZED,
                 headers={'Location': register_url},
             )
+        if isinstance(exc, exceptions.AuthenticationFailed):
+            return Response(
+                {'detail': "Token yaroqsiz yoki muddati tugagan."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         return super().handle_exception(exc)
 
     @action(detail=True, methods=['get', 'post'], url_path='pay')
+    @transaction.atomic
     def pay(self, request, pk=None):
         """Return payment details for frontend (GET) or process demo card payment (POST)."""
-        order = self.get_object()
-        payment = getattr(order, 'payment', None)
-        if not payment:
-            payment = Payment.objects.create(
-                order=order,
-                amount=order.total_price,
-                status=Payment.Status.PENDING,
-            )
+        order = get_object_or_404(
+            self.get_queryset().select_for_update(of=('self',)),
+            pk=pk,
+        )
+        if order.user_id != request.user.id:
+            raise PermissionDenied("Faqat buyurtma egasi to'lov qilishi mumkin.")
+
+        payment, _ = Payment.objects.get_or_create(
+            order=order,
+            defaults={
+                'amount': order.total_price,
+                'status': Payment.Status.PENDING,
+            },
+        )
 
         if request.method == 'GET':
             return Response(
@@ -112,9 +124,16 @@ class OrderViewSet(
         )
 
     @action(detail=True, methods=['post'], url_path='cancel')
+    @transaction.atomic
     def cancel(self, request, pk=None):
-        """Cancel an unpaid or pending order belonging to the authenticated user."""
-        order = self.get_object()
+        """Atomically cancel an unpaid or pending order and free any reserved courier."""
+        order = get_object_or_404(
+            self.get_queryset().select_for_update(of=('self',)),
+            pk=pk,
+        )
+        if not (order.user_id == request.user.id or request.user.is_staff):
+            raise PermissionDenied("Siz ushbu buyurtmani bekor qila olmaysiz.")
+
         if order.status not in (Order.Status.AWAITING_PAYMENT, Order.Status.PENDING):
             return Response(
                 {'detail': "Faqat kutilayotgan buyurtmani bekor qilish mumkin."},
@@ -126,4 +145,14 @@ class OrderViewSet(
         from apps.couriers.services import release_order_assignment
 
         release_order_assignment(order)
+
+        order_id = order.id
+        order_status = order.status
+        transaction.on_commit(
+            lambda: notify_order_update(
+                order_id,
+                'order_status_updated',
+                {'order_id': order_id, 'status': order_status},
+            )
+        )
         return Response(OrderSerializer(order, context={'request': request}).data)

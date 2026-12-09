@@ -71,6 +71,16 @@ class Order(BaseModel):
         verbose_name = 'Order'
         verbose_name_plural = 'Orders'
         ordering = ('-created_at', '-id')
+        indexes = [
+            models.Index(
+                fields=['user', '-created_at'],
+                name='delivery_ord_user_crt_idx',
+            ),
+            models.Index(
+                fields=['restaurant', 'payment_status', 'status'],
+                name='delivery_ord_rest_pay_st_idx',
+            ),
+        ]
 
 
 class OrderItem(BaseModel):

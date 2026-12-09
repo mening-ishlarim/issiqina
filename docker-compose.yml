@@ -2,13 +2,13 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: ${NAME:-issiqina_db}
-      POSTGRES_USER: ${USER:-postgres}
-      POSTGRES_PASSWORD: ${PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-issiqina_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -25,7 +25,8 @@ services:
     build: .
     env_file: .env
     environment:
-      HOST: db
+      DB_HOST: db
+      DB_PORT: 5432
       REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
@@ -42,7 +43,8 @@ services:
     build: .
     env_file: .env
     environment:
-      HOST: db
+      DB_HOST: db
+      DB_PORT: 5432
       REDIS_URL: redis://redis:6379/0
     depends_on:
       db:

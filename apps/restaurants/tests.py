@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -12,6 +13,7 @@ User = get_user_model()
 
 class RestaurantsAPITestCase(APITestCase):
     def setUp(self):
+        cache.clear()
         self.owner = User.objects.create_user(
             email='owner@example.com',
             first_name='Owner',
@@ -90,8 +92,8 @@ class RestaurantsAPITestCase(APITestCase):
         )
         res_products = self.client.get(products_url)
         self.assertEqual(res_products.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(res_products.data), 1)
-        self.assertEqual(res_products.data[0]['name'], "To'y oshi")
+        self.assertEqual(len(res_products.data['results']), 1)
+        self.assertEqual(res_products.data['results'][0]['name'], "To'y oshi")
 
     def test_category_write_restricted_to_staff_and_restaurant_to_owner(self):
         res = self.client.post(
@@ -160,3 +162,15 @@ class RestaurantsAPITestCase(APITestCase):
 
         del_res = self.client.delete(detail_url)
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+        bad_hours = self.client.post(
+            self.restaurant_list_url,
+            {
+                'name': 'Half Hours',
+                'address': 'Toshkent',
+                'phone_number': '+998901234567',
+                'open_time': '09:00:00',
+            },
+            format='json',
+        )
+        self.assertEqual(bad_hours.status_code, status.HTTP_400_BAD_REQUEST)

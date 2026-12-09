@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -14,6 +15,7 @@ User = get_user_model()
 
 class CouriersAPITestCase(APITestCase):
     def setUp(self):
+        cache.clear()
         self.customer = User.objects.create_user(
             email='customer@example.com',
             first_name='Sardor',
@@ -274,3 +276,13 @@ class CouriersAPITestCase(APITestCase):
         self.assertEqual(claim_res.status_code, status.HTTP_200_OK)
         self.assertEqual(claim_res.data['order'], waiting_order_id)
         self.assertEqual(claim_res.data['stage'], DeliveryAssignment.Stage.RESERVED)
+
+        # DB UniqueConstraint prevents creating a second active assignment for the same order
+        from django.db import IntegrityError
+
+        with self.assertRaises(IntegrityError):
+            DeliveryAssignment.objects.create(
+                order_id=waiting_order_id,
+                courier=self.courier_far,
+                stage=DeliveryAssignment.Stage.RESERVED,
+            )

@@ -1,7 +1,6 @@
 from django.urls import path
 from rest_framework_simplejwt.views import (
     TokenBlacklistView,
-    TokenObtainPairView,
     TokenRefreshView,
     TokenVerifyView,
 )
@@ -22,6 +21,7 @@ from .views import (
     ProfileView,
     RegisterVerifyView,
     RegisterView,
+    ThrottledTokenObtainPairView,
 )
 
 app_name = 'accunts'
@@ -70,7 +70,7 @@ urlpatterns = [
         EmailChangeConfirmView.as_view(),
         name='email-change-confirm',
     ),
-    path('token/', TokenObtainPairView.as_view(), name='token-obtain-pair'),
+    path('token/', ThrottledTokenObtainPairView.as_view(), name='token-obtain-pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
     path('token/verify/', TokenVerifyView.as_view(), name='token-verify'),
     path('token/blacklist/', TokenBlacklistView.as_view(), name='token-blacklist'),

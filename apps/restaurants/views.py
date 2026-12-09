@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -44,17 +45,22 @@ class RestaurantViewSet(viewsets.ModelViewSet):
                 "Siz ushbu restoran buyurtmalarini boshqarish huquqiga ega emassiz."
             )
 
+    def _paginated_response(self, queryset, serializer_cls, request):
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = serializer_cls(page, many=True, context={'request': request})
+            return self.get_paginated_response(serializer.data)
+        serializer = serializer_cls(queryset, many=True, context={'request': request})
+        return Response(serializer.data)
+
     @action(detail=True, methods=['get'], url_path='products')
     def products(self, request, pk=None):
-        """Return products belonging to this restaurant."""
+        """Return paginated products belonging to this restaurant."""
         restaurant = self.get_object()
         products = restaurant.products.select_related('restaurant', 'category').order_by(
             '-created_at', 'id'
         )
-        serializer = ProductSerializer(
-            products, many=True, context={'request': request}
-        )
-        return Response(serializer.data)
+        return self._paginated_response(products, ProductSerializer, request)
 
     @action(
         detail=True,
@@ -63,7 +69,7 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         permission_classes=[permissions.IsAuthenticated],
     )
     def orders(self, request, pk=None):
-        """Return paid orders received by this restaurant (owner or admin only)."""
+        """Return paginated paid orders received by this restaurant (owner or admin only)."""
         restaurant = self.get_object()
         self._ensure_restaurant_manager(request, restaurant)
         paid_orders = (
@@ -71,15 +77,13 @@ class RestaurantViewSet(viewsets.ModelViewSet):
             .select_related('user', 'restaurant', 'payment')
             .prefetch_related('items__product', 'assignments__courier__user')
         )
-        serializer = OrderSerializer(
-            paid_orders, many=True, context={'request': request}
-        )
-        return Response(serializer.data)
+        return self._paginated_response(paid_orders, OrderSerializer, request)
 
+    @transaction.atomic
     def _transition_order(self, request, restaurant, order_id, from_status, to_status):
         self._ensure_restaurant_manager(request, restaurant)
         order = get_object_or_404(
-            Order,
+            Order.objects.select_for_update(),
             pk=order_id,
             restaurant=restaurant,
             payment_status=Order.PaymentStatus.PAID,
@@ -91,10 +95,15 @@ class RestaurantViewSet(viewsets.ModelViewSet):
             )
         order.status = to_status
         order.save(update_fields=['status'])
-        notify_order_update(
-            order.id,
-            'order_status_updated',
-            {'order_id': order.id, 'status': order.status},
+
+        oid = order.id
+        new_status = order.status
+        transaction.on_commit(
+            lambda: notify_order_update(
+                oid,
+                'order_status_updated',
+                {'order_id': oid, 'status': new_status},
+            )
         )
         return Response(OrderSerializer(order, context={'request': request}).data)
 

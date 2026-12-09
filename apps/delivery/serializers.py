@@ -42,7 +42,6 @@ class PaymentSerializer(serializers.ModelSerializer):
         model = Payment
         fields = (
             'id',
-            'token',
             'amount',
             'status',
             'card_brand',
@@ -91,10 +90,13 @@ class OrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_assigned_courier(self, obj) -> dict | None:
-        assignment = (
-            obj.assignments.select_related('courier__user')
-            .filter(stage__in=('reserved', 'picked_up', 'delivered'))
-            .first()
+        assignment = next(
+            (
+                item
+                for item in obj.assignments.all()
+                if item.stage in ('reserved', 'picked_up', 'delivered')
+            ),
+            None,
         )
         if not assignment:
             return None

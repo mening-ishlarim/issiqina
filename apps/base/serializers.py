@@ -15,18 +15,30 @@ def validate_longitude(value):
 
 
 class TranslatedFieldsRequiredMixin:
-    """Validate that required translated fields receive a base or language-specific value on create."""
+    """Validate that required translated fields retain at least one non-empty translation."""
 
     required_translated_fields = ()
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        if not self.instance:
-            langs = [code for code, _ in settings.LANGUAGES]
-            for field in self.required_translated_fields:
-                candidates = [field, *(f"{field}_{lang}" for lang in langs)]
+        langs = [code for code, _ in settings.LANGUAGES]
+        for field in self.required_translated_fields:
+            candidates = [field, *(f"{field}_{lang}" for lang in langs)]
+            if not self.instance:
                 if not any(attrs.get(key) for key in candidates):
                     raise serializers.ValidationError(
                         {field: f"'{field}' maydoni kiritilishi shart."}
                     )
+            else:
+                if any(key in attrs for key in candidates):
+                    resolved = [
+                        attrs[key]
+                        if key in attrs
+                        else getattr(self.instance, key, None)
+                        for key in candidates
+                    ]
+                    if not any(resolved):
+                        raise serializers.ValidationError(
+                            {field: f"'{field}' maydoni bo'sh qolmasligi kerak."}
+                        )
         return attrs

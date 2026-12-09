@@ -92,23 +92,33 @@ def complete_demo_payment(payment, card_number, cvv=None):
 
     assignment = assign_nearest_courier(order)
 
-    notify_restaurant_order(
-        order.restaurant_id,
-        'order_paid',
-        {
-            'order_id': order.id,
-            'status': order.status,
-            'total_price': str(order.total_price),
-        },
-    )
-    notify_order_update(
-        order.id,
-        'order_status_updated',
-        {
-            'order_id': order.id,
-            'status': order.status,
-            'payment_status': order.payment_status,
-            'courier_id': assignment.courier_id if assignment else None,
-        },
-    )
+    restaurant_id = order.restaurant_id
+    order_id = order.id
+    order_status = order.status
+    payment_status = order.payment_status
+    total_price_str = str(order.total_price)
+    courier_id = assignment.courier_id if assignment else None
+
+    def _notify():
+        notify_restaurant_order(
+            restaurant_id,
+            'order_paid',
+            {
+                'order_id': order_id,
+                'status': order_status,
+                'total_price': total_price_str,
+            },
+        )
+        notify_order_update(
+            order_id,
+            'order_status_updated',
+            {
+                'order_id': order_id,
+                'status': order_status,
+                'payment_status': payment_status,
+                'courier_id': courier_id,
+            },
+        )
+
+    transaction.on_commit(_notify)
     return locked_payment, order

@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+.git/
+.gitignore
+__pycache__/
+*.py[cod]
+*.log
+db.sqlite3*
+media/
+staticfiles/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/

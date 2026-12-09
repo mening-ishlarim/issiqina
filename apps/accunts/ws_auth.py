@@ -20,19 +20,25 @@ def _get_user_from_token(raw_token):
 
 
 class JWTAuthMiddleware(BaseMiddleware):
-    """Authenticate WebSocket connections via ?token=<jwt> or Authorization: Bearer <jwt>."""
+    """Authenticate WebSocket connections via Authorization header, subprotocol, or ?token=<jwt>."""
 
     async def __call__(self, scope, receive, send):
         token = None
-        query_params = parse_qs(scope.get('query_string', b'').decode())
-        if 'token' in query_params and query_params['token']:
-            token = query_params['token'][0]
+        headers = dict(scope.get('headers', []))
+        auth_header = headers.get(b'authorization', b'').decode()
+        if auth_header.lower().startswith('bearer '):
+            token = auth_header.split(' ', 1)[1].strip()
 
         if not token:
-            headers = dict(scope.get('headers', []))
-            auth_header = headers.get(b'authorization', b'').decode()
-            if auth_header.lower().startswith('bearer '):
-                token = auth_header.split(' ', 1)[1].strip()
+            for proto in scope.get('subprotocols', []):
+                if proto and proto.lower() != 'bearer':
+                    token = proto.strip()
+                    break
+
+        if not token:
+            query_params = parse_qs(scope.get('query_string', b'').decode())
+            if 'token' in query_params and query_params['token']:
+                token = query_params['token'][0]
 
         if token:
             scope['user'] = await _get_user_from_token(token)

@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from apps.base.models import BaseModel
 from apps.delivery.models import Order
@@ -38,6 +39,12 @@ class Courier(BaseModel):
     class Meta:
         verbose_name = 'Courier'
         verbose_name_plural = 'Couriers'
+        indexes = [
+            models.Index(
+                fields=['is_approved', 'is_available', 'is_busy'],
+                name='couriers_avail_idx',
+            ),
+        ]
 
 
 class DeliveryAssignment(BaseModel):
@@ -82,3 +89,19 @@ class DeliveryAssignment(BaseModel):
         verbose_name = 'Delivery Assignment'
         verbose_name_plural = 'Delivery Assignments'
         ordering = ('-created_at', '-id')
+        indexes = [
+            models.Index(fields=['order', 'stage'], name='couriers_da_ord_stg_idx'),
+            models.Index(fields=['courier', 'stage'], name='couriers_da_cour_stg_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['order'],
+                condition=Q(stage__in=('reserved', 'picked_up')),
+                name='unique_active_assignment_per_order',
+            ),
+            models.UniqueConstraint(
+                fields=['courier'],
+                condition=Q(stage__in=('reserved', 'picked_up')),
+                name='unique_active_assignment_per_courier',
+            ),
+        ]

@@ -57,24 +57,30 @@ def _order_reference_coords(order):
 
 @transaction.atomic
 def assign_nearest_courier(order, exclude_courier_ids=None):
-    """Reserve the order for the nearest approved, available, free courier."""
-    existing = (
-        DeliveryAssignment.objects.select_for_update()
-        .filter(order=order, stage__in=ACTIVE_STAGES)
-        .first()
+    """Lock the order and reserve it for the nearest approved, available, free courier."""
+    from apps.delivery.models import Order
+
+    locked_order = (
+        Order.objects.select_for_update(of=('self',))
+        .select_related('restaurant')
+        .get(pk=order.pk)
     )
+    existing = DeliveryAssignment.objects.filter(
+        order=locked_order,
+        stage__in=ACTIVE_STAGES,
+    ).first()
     if existing:
         return existing
 
     candidates = (
-        Courier.objects.select_for_update()
+        Courier.objects.select_for_update(skip_locked=True)
         .filter(
             is_approved=True,
             is_available=True,
             is_busy=False,
             user__is_active=True,
         )
-        .exclude(user_id=order.user_id)
+        .exclude(user_id=locked_order.user_id)
     )
     if exclude_courier_ids:
         candidates = candidates.exclude(id__in=exclude_courier_ids)
@@ -83,7 +89,7 @@ def assign_nearest_courier(order, exclude_courier_ids=None):
     if not candidates:
         return None
 
-    ref_lat, ref_lon = _order_reference_coords(order)
+    ref_lat, ref_lon = _order_reference_coords(locked_order)
 
     chosen = None
     chosen_distance = None
@@ -108,7 +114,7 @@ def assign_nearest_courier(order, exclude_courier_ids=None):
     chosen.save(update_fields=['is_busy'])
 
     return DeliveryAssignment.objects.create(
-        order=order,
+        order=locked_order,
         courier=chosen,
         stage=DeliveryAssignment.Stage.RESERVED,
         distance_km=(
@@ -119,8 +125,9 @@ def assign_nearest_courier(order, exclude_courier_ids=None):
 
 @transaction.atomic
 def assign_waiting_order_to_courier(courier):
-    """Assign the nearest waiting paid order to a newly freed or available courier."""
+    """Lock eligible waiting orders and assign the nearest one to a newly free courier."""
     from apps.delivery.models import Order
+    from apps.delivery.realtime import notify_order_update
 
     locked_courier = Courier.objects.select_for_update().filter(pk=courier.pk).first()
     if (
@@ -132,7 +139,8 @@ def assign_waiting_order_to_courier(courier):
         return None
 
     waiting_orders = list(
-        Order.objects.select_related('restaurant')
+        Order.objects.select_for_update(of=('self',), skip_locked=True)
+        .select_related('restaurant')
         .filter(
             payment_status=Order.PaymentStatus.PAID,
             status__in=(
@@ -182,17 +190,21 @@ def assign_waiting_order_to_courier(courier):
         ),
     )
 
-    from apps.delivery.realtime import notify_order_update
-
-    notify_order_update(
-        chosen_order.id,
-        'order_status_updated',
-        {
-            'order_id': chosen_order.id,
-            'status': chosen_order.status,
-            'courier_id': locked_courier.id,
-            'assignment_stage': assignment.stage,
-        },
+    order_id = chosen_order.id
+    order_status = chosen_order.status
+    courier_id = locked_courier.id
+    stage = assignment.stage
+    transaction.on_commit(
+        lambda: notify_order_update(
+            order_id,
+            'order_status_updated',
+            {
+                'order_id': order_id,
+                'status': order_status,
+                'courier_id': courier_id,
+                'assignment_stage': stage,
+            },
+        )
     )
     return assignment
 
@@ -201,14 +213,15 @@ def assign_waiting_order_to_courier(courier):
 def release_order_assignment(order):
     """Cancel any reserved assignment when an order is cancelled and free the courier."""
     active = (
-        DeliveryAssignment.objects.select_for_update()
+        DeliveryAssignment.objects.select_for_update(of=('self', 'courier'))
         .select_related('courier')
         .filter(order=order, stage=DeliveryAssignment.Stage.RESERVED)
         .first()
     )
     if not active:
-        return
+        return None
     active.stage = DeliveryAssignment.Stage.CANCELLED
     active.save(update_fields=['stage'])
     active.courier.is_busy = False
     active.courier.save(update_fields=['is_busy'])
+    return active

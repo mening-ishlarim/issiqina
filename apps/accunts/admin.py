@@ -63,3 +63,4 @@ class EmailVerificationCodeAdmin(admin.ModelAdmin):
     list_filter = ('purpose', 'is_verified', 'is_used')
     search_fields = ('email', 'user__email')
     readonly_fields = ('token', 'created_at')
+    exclude = ('code', 'payload')

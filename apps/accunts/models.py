@@ -68,7 +68,7 @@ class EmailVerificationCode(models.Model):
     )
     email = models.EmailField(db_index=True)
     purpose = models.CharField(max_length=32, choices=Purpose.choices)
-    code = models.CharField(max_length=6)
+    code = models.CharField(max_length=128)
     token = models.UUIDField(default=uuid.uuid4, editable=False, db_index=True)
     payload = models.JSONField(default=dict, blank=True)
     is_verified = models.BooleanField(default=False)
@@ -88,3 +88,9 @@ class EmailVerificationCode(models.Model):
         verbose_name = "Email Verification Code"
         verbose_name_plural = "Email Verification Codes"
         ordering = ('-created_at',)
+        indexes = [
+            models.Index(
+                fields=['email', 'purpose', 'is_used'],
+                name='acc_evc_email_purp_used_idx',
+            ),
+        ]
