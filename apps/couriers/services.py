@@ -1,0 +1,214 @@
+from decimal import Decimal
+import math
+from django.db import transaction
+
+from .models import Courier, DeliveryAssignment
+
+EARTH_RADIUS_KM = 6371.0
+ACTIVE_STAGES = (
+    DeliveryAssignment.Stage.RESERVED,
+    DeliveryAssignment.Stage.PICKED_UP,
+)
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Compute great-circle distance in kilometers between two WGS84 points."""
+    if None in (lat1, lon1, lat2, lon2):
+        return None
+    phi1, lam1, phi2, lam2 = map(
+        math.radians,
+        (float(lat1), float(lon1), float(lat2), float(lon2)),
+    )
+    dphi = phi2 - phi1
+    dlam = lam2 - lam1
+    a = (
+        math.sin(dphi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2) ** 2
+    )
+    return round(2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a)), 2)
+
+
+def build_map_urls(origin_lat, origin_lon, dest_lat, dest_lon):
+    """Build ready-to-open Yandex Maps and Google Maps navigation URLs."""
+    if dest_lat is None or dest_lon is None:
+        return None, None
+    if origin_lat is not None and origin_lon is not None:
+        yandex_url = (
+            f"https://yandex.uz/maps/?rtext={origin_lat},{origin_lon}"
+            f"~{dest_lat},{dest_lon}&rtt=auto"
+        )
+        google_url = (
+            f"https://www.google.com/maps/dir/?api=1&origin={origin_lat},{origin_lon}"
+            f"&destination={dest_lat},{dest_lon}"
+        )
+        return yandex_url, google_url
+    yandex_url = f"https://yandex.uz/maps/?pt={dest_lon},{dest_lat}&z=16&l=map"
+    google_url = (
+        f"https://www.google.com/maps/search/?api=1&query={dest_lat},{dest_lon}"
+    )
+    return yandex_url, google_url
+
+
+def _order_reference_coords(order):
+    if order.latitude is not None and order.longitude is not None:
+        return order.latitude, order.longitude
+    return order.restaurant.latitude, order.restaurant.longitude
+
+
+@transaction.atomic
+def assign_nearest_courier(order, exclude_courier_ids=None):
+    """Reserve the order for the nearest approved, available, free courier."""
+    existing = (
+        DeliveryAssignment.objects.select_for_update()
+        .filter(order=order, stage__in=ACTIVE_STAGES)
+        .first()
+    )
+    if existing:
+        return existing
+
+    candidates = (
+        Courier.objects.select_for_update()
+        .filter(
+            is_approved=True,
+            is_available=True,
+            is_busy=False,
+            user__is_active=True,
+        )
+        .exclude(user_id=order.user_id)
+    )
+    if exclude_courier_ids:
+        candidates = candidates.exclude(id__in=exclude_courier_ids)
+
+    candidates = list(candidates)
+    if not candidates:
+        return None
+
+    ref_lat, ref_lon = _order_reference_coords(order)
+
+    chosen = None
+    chosen_distance = None
+
+    if ref_lat is not None and ref_lon is not None:
+        with_coords = [
+            (
+                haversine_km(c.latitude, c.longitude, ref_lat, ref_lon),
+                c,
+            )
+            for c in candidates
+            if c.latitude is not None and c.longitude is not None
+        ]
+        if with_coords:
+            with_coords.sort(key=lambda item: item[0])
+            chosen_distance, chosen = with_coords[0]
+
+    if chosen is None:
+        chosen = candidates[0]
+
+    chosen.is_busy = True
+    chosen.save(update_fields=['is_busy'])
+
+    return DeliveryAssignment.objects.create(
+        order=order,
+        courier=chosen,
+        stage=DeliveryAssignment.Stage.RESERVED,
+        distance_km=(
+            Decimal(str(chosen_distance)) if chosen_distance is not None else None
+        ),
+    )
+
+
+@transaction.atomic
+def assign_waiting_order_to_courier(courier):
+    """Assign the nearest waiting paid order to a newly freed or available courier."""
+    from apps.delivery.models import Order
+
+    locked_courier = Courier.objects.select_for_update().filter(pk=courier.pk).first()
+    if (
+        not locked_courier
+        or not locked_courier.is_approved
+        or not locked_courier.is_available
+        or locked_courier.is_busy
+    ):
+        return None
+
+    waiting_orders = list(
+        Order.objects.select_related('restaurant')
+        .filter(
+            payment_status=Order.PaymentStatus.PAID,
+            status__in=(
+                Order.Status.PENDING,
+                Order.Status.CONFIRMED,
+                Order.Status.PREPARING,
+            ),
+        )
+        .exclude(user_id=locked_courier.user_id)
+        .exclude(assignments__stage__in=ACTIVE_STAGES)
+        .exclude(
+            assignments__courier=locked_courier,
+            assignments__stage=DeliveryAssignment.Stage.REJECTED,
+        )
+        .order_by('created_at', 'id')
+    )
+    if not waiting_orders:
+        return None
+
+    chosen_order = waiting_orders[0]
+    chosen_distance = None
+    if locked_courier.latitude is not None and locked_courier.longitude is not None:
+        scored = []
+        for ord_obj in waiting_orders:
+            ref_lat, ref_lon = _order_reference_coords(ord_obj)
+            dist = haversine_km(
+                locked_courier.latitude,
+                locked_courier.longitude,
+                ref_lat,
+                ref_lon,
+            )
+            if dist is not None:
+                scored.append((dist, ord_obj))
+        if scored:
+            scored.sort(key=lambda item: item[0])
+            chosen_distance, chosen_order = scored[0]
+
+    locked_courier.is_busy = True
+    locked_courier.save(update_fields=['is_busy'])
+
+    assignment = DeliveryAssignment.objects.create(
+        order=chosen_order,
+        courier=locked_courier,
+        stage=DeliveryAssignment.Stage.RESERVED,
+        distance_km=(
+            Decimal(str(chosen_distance)) if chosen_distance is not None else None
+        ),
+    )
+
+    from apps.delivery.realtime import notify_order_update
+
+    notify_order_update(
+        chosen_order.id,
+        'order_status_updated',
+        {
+            'order_id': chosen_order.id,
+            'status': chosen_order.status,
+            'courier_id': locked_courier.id,
+            'assignment_stage': assignment.stage,
+        },
+    )
+    return assignment
+
+
+@transaction.atomic
+def release_order_assignment(order):
+    """Cancel any reserved assignment when an order is cancelled and free the courier."""
+    active = (
+        DeliveryAssignment.objects.select_for_update()
+        .select_related('courier')
+        .filter(order=order, stage=DeliveryAssignment.Stage.RESERVED)
+        .first()
+    )
+    if not active:
+        return
+    active.stage = DeliveryAssignment.Stage.CANCELLED
+    active.save(update_fields=['stage'])
+    active.courier.is_busy = False
+    active.courier.save(update_fields=['is_busy'])

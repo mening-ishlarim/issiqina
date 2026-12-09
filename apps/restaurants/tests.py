@@ -1,0 +1,162 @@
+from decimal import Decimal
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.prodacts.models import Product
+from .models import Category, Restaurant
+
+User = get_user_model()
+
+
+class RestaurantsAPITestCase(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            email='owner@example.com',
+            first_name='Owner',
+            last_name='User',
+            password='StrongPassword123!',
+        )
+        self.regular_user = User.objects.create_user(
+            email='customer@example.com',
+            first_name='Regular',
+            last_name='User',
+            password='StrongPassword123!',
+        )
+        self.staff_user = User.objects.create_user(
+            email='admin@example.com',
+            first_name='Admin',
+            last_name='User',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        self.cat_1 = Category.objects.create(
+            name='Milliy taomlar',
+            description="O'zbek milliy taomlari",
+        )
+        self.cat_2 = Category.objects.create(
+            name='Fast Food',
+            description='Tez tayyorlanadigan taomlar',
+        )
+        self.restaurant = Restaurant.objects.create(
+            owner=self.owner,
+            name='Osh Markazi',
+            description='Eng mazali osh',
+            address='Toshkent, Chilonzor',
+            phone_number='+998901234567',
+            category=self.cat_1,
+        )
+        Product.objects.create(
+            name="To'y oshi",
+            price=Decimal('45000.00'),
+            restaurant=self.restaurant,
+        )
+
+        self.category_list_url = reverse('restaurants:category-list')
+        self.restaurant_list_url = reverse('restaurants:restaurant-list')
+
+    def _auth_as(self, email):
+        token_res = self.client.post(
+            reverse('accunts:token-obtain-pair'),
+            {'email': email, 'password': 'StrongPassword123!'},
+            format='json',
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token_res.data['access']}"
+        )
+
+    def test_public_read_filtering_and_products_action(self):
+        res_cats = self.client.get(self.category_list_url)
+        self.assertEqual(res_cats.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_cats.data['count'], 2)
+
+        res_rests = self.client.get(self.restaurant_list_url)
+        self.assertEqual(res_rests.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_rests.data['results']), 1)
+        self.assertEqual(res_rests.data['results'][0]['category_name'], 'Milliy taomlar')
+
+        res_filtered = self.client.get(
+            f"{self.restaurant_list_url}?category={self.cat_2.id}"
+        )
+        self.assertEqual(len(res_filtered.data['results']), 0)
+
+        res_search = self.client.get(f"{self.restaurant_list_url}?search=Chilonzor")
+        self.assertEqual(len(res_search.data['results']), 1)
+
+        products_url = reverse(
+            'restaurants:restaurant-products',
+            kwargs={'pk': self.restaurant.id},
+        )
+        res_products = self.client.get(products_url)
+        self.assertEqual(res_products.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_products.data), 1)
+        self.assertEqual(res_products.data[0]['name'], "To'y oshi")
+
+    def test_category_write_restricted_to_staff_and_restaurant_to_owner(self):
+        res = self.client.post(
+            self.restaurant_list_url,
+            {
+                'name': 'Yangi Restoran',
+                'address': 'Toshkent',
+                'phone_number': '+998909998877',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Regular user cannot create global Category or edit someone else's Restaurant
+        self._auth_as('customer@example.com')
+        cat_res = self.client.post(
+            self.category_list_url,
+            {'name': 'Yangi kategoriya'},
+            format='json',
+        )
+        self.assertEqual(cat_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        detail_url = reverse(
+            'restaurants:restaurant-detail',
+            kwargs={'pk': self.restaurant.id},
+        )
+        self.assertEqual(
+            self.client.patch(detail_url, {'name': 'Hacked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Staff can create Category
+        self._auth_as('admin@example.com')
+        staff_cat_res = self.client.post(
+            self.category_list_url,
+            {'name': 'Desertlar'},
+            format='json',
+        )
+        self.assertEqual(staff_cat_res.status_code, status.HTTP_201_CREATED)
+
+    def test_authenticated_owner_crud(self):
+        self._auth_as('owner@example.com')
+
+        create_res = self.client.post(
+            self.restaurant_list_url,
+            {
+                'name': 'Burger House',
+                'address': 'Toshkent, Yunusobod',
+                'phone_number': '+998907654321',
+                'category': self.cat_2.id,
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.data['owner'], self.owner.id)
+        new_id = create_res.data['id']
+
+        detail_url = reverse('restaurants:restaurant-detail', kwargs={'pk': new_id})
+        patch_res = self.client.patch(
+            detail_url,
+            {'address': 'Toshkent, Mirzo Ulugbek'},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data['address'], 'Toshkent, Mirzo Ulugbek')
+
+        del_res = self.client.delete(detail_url)
+        self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
